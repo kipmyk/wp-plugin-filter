@@ -4,7 +4,7 @@ Tags: plugin, filter, hide, admin, management
 Requires at least: 6.3
 Tested up to: 6.7.1
 Requires PHP: 7.0
-Stable tag: 1.2.0
+Stable tag: 1.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -47,6 +47,13 @@ No, this plugin is lightweight and designed to have minimal impact on your websi
    ![Screenshot](https://example.com/wp-content/plugins/wp-plugin-filter/assets/screenshot.png)
 
 == Changelog ==
+= 1.2.2 - 2025-01-25 =
+* Fixed minor bug
+
+= 1.2.1 - 2025-01-25 =
+* Fixed some typos
+* Improved code formatting
+
 = 1.2.0 - 2025-01-25 =
 * Added functionality to hide selected plugins from the plugins list.
 * Added settings page to manage hidden plugins.
