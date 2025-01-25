@@ -1,6 +1,6 @@
 === WP Plugin Filter ===
 Contributors: mikekipruto
-Tags: plugin, filter, hide, admin, management
+Tags: filter, hide, admin, management
 Requires at least: 6.3
 Tested up to: 6.7.1
 Requires PHP: 7.0
