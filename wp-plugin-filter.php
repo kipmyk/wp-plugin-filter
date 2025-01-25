@@ -2,7 +2,7 @@
 /**
  * Plugin Name: WP Plugin Filter
  * Description: This plugin allows you to hide selected plugins from the plugins list.
- * Version: 1.2.2
+ * Version: 1.2.3
  * Author: Mike Kipruto
  * Author URI: https://kipmyk.co.ke/
  * Text Domain: wp-plugin-filter

@@ -4,9 +4,11 @@ Tags: plugin, filter, hide, admin, management
 Requires at least: 6.3
 Tested up to: 6.7.1
 Requires PHP: 7.0
-Stable tag: 1.2.2
+Stable tag: 1.2.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+WP Plugin Filter lets you easily hide unnecessary plugins from the WordPress admin dashboard, streamlining plugin management.
 
 == Description ==
 
@@ -26,6 +28,10 @@ Once activated, WP Plugin Filter provides an easy-to-use interface where you can
 1. Upload the `wp-plugin-filter` folder to the `/wp-content/plugins/` directory.
 2. Activate the plugin through the 'Plugins' menu in WordPress.
 3. Once you are logged in, go to Settings > WP PluginFilter. From there, you can select individual plugins to hide or use the "Toggle All" option to select all plugins and then save the changes.
+
+== Support & Documentation: == 
+
+You can check out our [Documentation](https://kipmyk.co.ke/docs/) to get started with WP Plugin Filter and explore how to use it effectively. If you encounter any issues or need help, visit the [Support Forum](https://wordpress.org/support/plugin/wp-plugin-filter/#new-topic-0) to post your query or read through existing topics for solutions.
 
 == Frequently Asked Questions ==
 
@@ -47,6 +53,9 @@ No, this plugin is lightweight and designed to have minimal impact on your websi
    ![Screenshot](https://example.com/wp-content/plugins/wp-plugin-filter/assets/screenshot.png)
 
 == Changelog ==
+= 1.2.3 - 2025-01-25 =
+* Fixed minor bug
+
 = 1.2.2 - 2025-01-25 =
 * Fixed minor bug
 

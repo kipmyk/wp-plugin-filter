@@ -64,11 +64,9 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
          */
         public function filter_plugins_list( $plugins ) {
             $plugins_to_hide = get_option( 'wpf_plugins_to_hide', array() );
-            // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-            if ( ! isset( $_REQUEST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['_wpnonce'] ) ), 'bulk-plugins' ) ) {
-                return $plugins; // Nonce verification failed.
-            }
-            if ( isset( $_REQUEST['plugin_status'] ) && 'hidden' === $_REQUEST['plugin_status'] ) {
+            // phpcs:disable WordPress.Security.NonceVerification.Recommended
+            if ( isset( $_REQUEST['plugin_status'] ) && 'hidden' === $_REQUEST['plugin_status'] ) { 
+            // phpcs:enable WordPress.Security.NonceVerification.Recommended
                 $filtered_plugins = array();
 
                 foreach ( $plugins_to_hide as $plugin_file ) {
@@ -111,6 +109,11 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
          * @param string $plugin_file The plugin file path.
          */
         public function hide_plugin( $plugin_file ) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+            if ( ! isset( $_GET['_wpnonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'hide-plugin_' . $plugin_file ) ) {
+                wp_die( esc_html__( 'Nonce verification failed', 'wp-plugin-filter' ) );
+            }
+
             $hidden_plugins = get_option( 'wpf_plugins_to_hide', array() );
 
             if ( ! in_array( $plugin_file, $hidden_plugins, true ) ) {
@@ -128,6 +131,11 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
          * @param string $plugin_file The plugin file path.
          */
         public function unhide_plugin( $plugin_file ) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+            if ( ! isset( $_GET['_wpnonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'unhide-plugin_' . $plugin_file ) ) {
+                wp_die( esc_html__( 'Nonce verification failed', 'wp-plugin-filter' ) );
+            }
+
             $hidden_plugins = get_option( 'wpf_plugins_to_hide', array() );
 
             if ( in_array( $plugin_file, $hidden_plugins, true ) ) {
@@ -144,6 +152,7 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
          */
         public function handle_unhide_plugins() {
             if ( isset( $_REQUEST['plugin_status'] ) && 'hidden' === $_REQUEST['plugin_status'] ) {
+                // phpcs:ignore WordPress.Security.NonceVerification.Recommended
                 if ( isset( $_POST['wpf_unhide_plugins_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['wpf_unhide_plugins_nonce'] ) ), 'wpf_unhide_plugins_nonce' ) ) {
                     $plugins_to_unhide = isset( $_POST['wpf_plugins_to_unhide'] ) ? array_map( 'sanitize_text_field', wp_unslash( (array) $_POST['wpf_plugins_to_unhide'] ) ) : array();
                     $hidden_plugins    = get_option( 'wpf_plugins_to_hide', array() );
@@ -172,11 +181,9 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
          */
         public function add_hide_unhide_plugin_link( $actions, $plugin_file, $plugin_data, $context ) {
             $plugins_to_hide = get_option( 'wpf_plugins_to_hide', array() );
-            // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-            if ( ! isset( $_REQUEST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['_wpnonce'] ) ), 'bulk-plugins' ) ) {
-                return $actions; // Nonce verification failed.
-            }
+            // phpcs:disable WordPress.Security.NonceVerification.Recommended
             if ( isset( $_REQUEST['plugin_status'] ) && 'hidden' === $_REQUEST['plugin_status'] ) {
+                // phpcs:enable WordPress.Security.NonceVerification.Recommended
                 $unhide_link = sprintf(
                     '<a href="%s" class="unhide-plugin">%s</a>',
                     wp_nonce_url(
@@ -222,11 +229,9 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
          * @return array The modified bulk actions.
          */
         public function register_bulk_actions( $bulk_actions ) {
-            // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-            if ( ! isset( $_REQUEST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['_wpnonce'] ) ), 'bulk-plugins' ) ) {
-                return $bulk_actions; // Nonce verification failed.
-            }            
-            if ( isset( $_REQUEST['plugin_status'] ) && 'hidden' === $_REQUEST['plugin_status'] ) {
+            // phpcs:disable WordPress.Security.NonceVerification.Recommended
+            if ( isset( $_REQUEST['plugin_status'] ) && 'hidden' === $_REQUEST['plugin_status'] ) { 
+                // phpcs:enable WordPress.Security.NonceVerification.Recommended
                 $bulk_actions['unhide-selected'] = esc_html__( 'Unhide', 'wp-plugin-filter' );
             } else {
                 $bulk_actions['hide-selected'] = esc_html__( 'Hide', 'wp-plugin-filter' );
