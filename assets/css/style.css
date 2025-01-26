@@ -91,3 +91,33 @@
     background: #006ba1;
     border-color: #006ba1;
 }
+
+/* Folder list styling */
+.folder-list {
+    margin-top: 10px;
+}
+
+/* Folder item styling */
+.folder-item {
+    display: flex;
+    align-items: center;
+    margin-bottom: 0.2px;
+}
+
+/* Folder item checkbox styling */
+.folder-item input {
+    margin-right: 10px;
+}
+
+/* Hidden tab position styling */
+.hidden-tab-position {
+    margin-top: 20px;
+}
+
+.hidden-tab-position select {
+    width: 100%;
+    padding: 8px;
+    border: 1px solid #ccd0d4;
+    border-radius: 4px;
+    background: #f9f9f9;
+}
