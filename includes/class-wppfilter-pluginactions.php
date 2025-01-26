@@ -29,6 +29,7 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
             add_filter( 'bulk_actions-plugins', array( $this, 'register_bulk_actions' ) );
             add_filter( 'handle_bulk_actions-plugins', array( $this, 'handle_bulk_actions' ), 10, 3 );
             add_action( 'admin_init', array( $this, 'handle_individual_action' ) );
+            add_action( 'admin_init', array( $this, 'register_settings' ) );
         }
 
         /**
@@ -46,14 +47,51 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
                 'plugins.php'
             );
 
-            $views['hidden'] = sprintf(
+            $hidden_view = sprintf(
                 '<li class="hidden"><a href="%s">%s <span class="count">(%d)</span></a></li>',
                 esc_url( $hidden_plugins_url ),
                 esc_html__( 'Hidden', 'wp-plugin-filter' ),
                 $hidden_plugins_count
             );
 
+            $hidden_tab_position = get_option( 'wpf_hidden_tab_position', 'after_active' );
+
+            if ( $hidden_tab_position === 'after_active' && isset( $views['active'] ) ) {
+                $views = $this->insert_after_key( $views, 'active', array( 'hidden' => $hidden_view ) );
+            } else {
+                $views = array_merge( array( 'hidden' => $hidden_view ), $views );
+            }
+
+            // Optionally hide unused folders
+            $hide_unused_folders = get_option( 'wpf_hide_unused_plugin_status', array() );
+            if ( ! empty( $hide_unused_folders ) ) {
+                foreach ( $hide_unused_folders as $folder ) {
+                    if ( isset( $views[ $folder ] ) ) {
+                        unset( $views[ $folder ] );
+                    }
+                }
+            }
+
             return $views;
+        }
+
+        /**
+         * Insert an element after a specific key in an associative array.
+         *
+         * @param array $array The original array.
+         * @param string $key The key to insert after.
+         * @param array $new_element The new element to insert.
+         * @return array The modified array.
+         */
+        private function insert_after_key( $array, $key, $new_element ) {
+            $new_array = array();
+            foreach ( $array as $k => $v ) {
+                $new_array[ $k ] = $v;
+                if ( $k === $key ) {
+                    $new_array = array_merge( $new_array, $new_element );
+                }
+            }
+            return $new_array;
         }
 
         /**
@@ -276,6 +314,15 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
             }
 
             return $redirect_to;
+        }
+
+        /**
+         * Register settings.
+         */
+        public function register_settings() {
+            register_setting( 'wpf_custom_plugin_filter_group', 'wpf_plugins_to_hide' );
+            register_setting( 'wpf_custom_plugin_filter_group', 'wpf_hide_unused_plugin_status' );
+            register_setting( 'wpf_custom_plugin_filter_group', 'wpf_hidden_tab_position' );
         }
     }
 }

@@ -25,6 +25,13 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
             $plugins = get_plugins();
             $plugins_to_hide = get_option( 'wpf_plugins_to_hide', array() );
             $all_hidden = count( $plugins_to_hide ) === count( $plugins );
+            $hide_unused_folders = get_option( 'wpf_hide_unused_plugin_status', array() );
+            $hidden_tab_position = get_option( 'wpf_hidden_tab_position', 'after_active' );
+
+            // Ensure $hide_unused_folders is an array
+            if ( ! is_array( $hide_unused_folders ) ) {
+                $hide_unused_folders = array();
+            }
 
             ?>
             <div class="wrap">
@@ -48,6 +55,24 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
                                 </div>
                             </div>
                         </div>
+
+                        <div class="card">
+                            <h2 class="title"><?php echo esc_html__( 'Hide Unused Plugin Status', 'wp-plugin-filter' ); ?></h2>
+                            <p><?php echo esc_html__( 'Select the plugin Status links you want to hide from the plugins list to reduce visual clutter.', 'wp-plugin-filter' ); ?></p>
+                            <div class="folder-list">
+                                <?php self::render_folder_checkboxes( $hide_unused_folders ); ?>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <h2 class="title"><?php echo esc_html__( 'Hidden Tab Position', 'wp-plugin-filter' ); ?></h2>
+                            <p><?php echo esc_html__( 'Choose the position of the "Hidden" tab in the plugin status links.', 'wp-plugin-filter' ); ?></p>
+                            <select name="wpf_hidden_tab_position">
+                                <option value="after_active" <?php selected( $hidden_tab_position, 'after_active' ); ?>><?php echo esc_html__( 'After Active', 'wp-plugin-filter' ); ?></option>
+                                <option value="default" <?php selected( $hidden_tab_position, 'default' ); ?>><?php echo esc_html__( 'Default Position', 'wp-plugin-filter' ); ?></option>
+                            </select>
+                        </div>
+                        
                         <?php submit_button( esc_html__( 'Save Settings', 'wp-plugin-filter' ) ); ?>
                     </form>
                 </div>
@@ -68,6 +93,31 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
                     <input type="checkbox" name="wpf_plugins_to_hide[]" value="<?php echo esc_attr( $plugin_file ); ?>" <?php checked( in_array( $plugin_file, $plugins_to_hide, true ) ); ?>>
                     <span><?php echo esc_html( $plugin_data['Name'] ); ?></span>
                 </label>
+                <?php
+            }
+        }
+
+        /**
+         * Render the folder checkboxes.
+         *
+         * @param array $hide_unused_folders The list of folders to hide.
+         */
+        private static function render_folder_checkboxes( $hide_unused_folders ) {
+            $folders = array(
+                'active' => esc_html__( 'Activate Plugins', 'wp-plugin-filter' ),
+                'hidden' => esc_html__( 'Hidden Plugins', 'wp-plugin-filter' ),
+                'inactive' => esc_html__( 'Inactive Plugins', 'wp-plugin-filter' ),
+                'recently_activated' => esc_html__( 'Recently Activated Plugins', 'wp-plugin-filter' ),
+                'mustuse' => esc_html__( 'mu-plugins', 'wp-plugin-filter' ),
+                'dropins' => esc_html__( 'Drop-ins', 'wp-plugin-filter' ),
+                'auto-update-disabled' => esc_html__( 'Auto updates Disabled', 'wp-plugin-filter' ),
+            );
+            foreach ( $folders as $key => $label ) {
+                ?>
+                <label class="folder-item">
+                    <input type="checkbox" name="wpf_hide_unused_plugin_status[]" value="<?php echo esc_attr( $key ); ?>" <?php checked( in_array( $key, $hide_unused_folders, true ) ); ?>>
+                    <?php echo esc_html( $label ); ?>
+                </label><br>
                 <?php
             }
         }
