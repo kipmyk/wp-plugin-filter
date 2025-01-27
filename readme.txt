@@ -4,7 +4,7 @@ Tags: filter, hide, admin, management
 Requires at least: 6.3
 Tested up to: 6.7.1
 Requires PHP: 7.0
-Stable tag: 1.2.7
+Stable tag: 1.2.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -53,6 +53,15 @@ No, this plugin is lightweight and designed to have minimal impact on your websi
    ![Screenshot](https://example.com/wp-content/plugins/wp-plugin-filter/assets/screenshot.png)
 
 == Changelog ==
+
+= 1.2.8 - 2025-01-27 =
+
+* Improvement: Fixed text from "Hidden Tab Position" to "Hidden Group Position."
+* Improvement: Adjusted line spacing for consistency in plugin status lists.
+* Improvement: Made the "Hide Plugin Status Group" list non-scrollable for better usability.
+* Bug Fix: Resolved issue where the "Recently Active" group disappears when clicking the "Hidden" group.
+* Bug Fix: Corrected "All" group count and behavior when switching between groups.
+* Improvement: Fixed typos in plugin status labels
 
 = 1.2.7 - 2025-01-27 =
 * Added the option to toggle select all
