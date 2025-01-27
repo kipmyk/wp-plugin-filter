@@ -56,10 +56,12 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 
             $hidden_tab_position = get_option( 'wpf_hidden_tab_position', 'after_active' );
 
+            // Add the `hidden` tab after `active` if the position is set to `after_active`.
             if ( $hidden_tab_position === 'after_active' && isset( $views['active'] ) ) {
                 $views = $this->insert_after_key( $views, 'active', array( 'hidden' => $hidden_view ) );
             } else {
-                $views = array_merge( array( 'hidden' => $hidden_view ), $views );
+                // If the condition fails, append `hidden` to the end of the array.
+                $views['hidden'] = $hidden_view;
             }
 
             // Optionally hide unused folders
@@ -74,6 +76,7 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 
             return $views;
         }
+
 
         /**
          * Insert an element after a specific key in an associative array.

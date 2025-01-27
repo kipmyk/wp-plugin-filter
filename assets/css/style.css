@@ -50,11 +50,18 @@
 .inline-label {
     display: flex;
     align-items: center;
+    gap: 8px;
+    margin-bottom: 20px;
 }
 
 /* Inline label input styling */
-.inline-label input {
-    margin-right: 5px;
+#toggle_select_all,
+#toggle_select_all_folders {
+    margin: 0;
+}
+
+#toggle_select_all_folders strong::after {
+    margin-bottom: 20px;
 }
 
 /* Additional styles for success message */
@@ -92,22 +99,44 @@
     border-color: #006ba1;
 }
 
-/* Folder list styling */
+/* Style for the folder list container */
 .folder-list {
-    margin-top: 10px;
+    max-height: 150px;
+    /* Limit height */
+    overflow-y: auto;
+    /* Enable vertical scrolling */
+    border: 1px solid #ccc;
+    /* Border around the list */
+    padding: 10px;
+    /* Inner padding */
+    border-radius: 5px;
+    /* Rounded corners */
+    background-color: #f9f9f9;
+    /* Light gray background */
 }
 
-/* Folder item styling */
+/* Style for each folder item */
 .folder-item {
     display: flex;
     align-items: center;
-    margin-bottom: 0.2px;
+    font-size: 14px;
+    /* Readable font size */
+    margin-bottom: 2px;
+    /* Space between items */
 }
 
-/* Folder item checkbox styling */
-.folder-item input {
-    margin-right: 10px;
+/* Style for the checkboxes */
+.folder-item input[type="checkbox"] {
+    margin-right: 8px;
+    /* Space between checkbox and label */
 }
+
+/* Optional: Add hover effect for folder items */
+.folder-item:hover {
+    background-color: #eef;
+    border-radius: 3px;
+}
+
 
 /* Hidden tab position styling */
 .hidden-tab-position {

@@ -4,7 +4,7 @@ Tags: filter, hide, admin, management
 Requires at least: 6.3
 Tested up to: 6.7.1
 Requires PHP: 7.0
-Stable tag: 1.2.3
+Stable tag: 1.2.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -53,13 +53,22 @@ No, this plugin is lightweight and designed to have minimal impact on your websi
    ![Screenshot](https://example.com/wp-content/plugins/wp-plugin-filter/assets/screenshot.png)
 
 == Changelog ==
+
+= 1.2.7 - 2025-01-27 =
+* Added the option to toggle select all
+
+= 1.2.6 - 2025-01-26 =
+* Improve the Plugins Status Select, and added the option hide autocomplete Enabled
+
+= 1.2.5 - 2025-01-25 =
+* Bug Fix: Ensured that the "Hidden" tab position setting is respected on the plugins page. The "Hidden" tab is now correctly inserted after the "Active" tab or the "Auto-Update Disabled" tab based on the user's selection.
+
+= 1.2.4 - 2025-01-26 =
+* New Feature: Introduced the ability to choose the position of the "Hidden" tab in the plugin status links on the plugins page. The position can be set to "After Active" or "Default Position" through the settings page.
+* New Feature: Added the "Hide Unused Plugin Status" setting to hide specific plugin status links from the plugins list.
+* Enhanced the settings page to include the new options for managing the "Hidden" tab position and hiding unused plugin status links.
+
 = 1.2.3 - 2025-01-25 =
-* Fixed minor bug
-
-= 1.2.2 - 2025-01-25 =
-* Fixed minor bug
-
-= 1.2.1 - 2025-01-25 =
 * Fixed some typos
 * Improved code formatting
 
