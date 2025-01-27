@@ -31,6 +31,10 @@
     margin-bottom: 8px;
 }
 
+.plugin-item:hover {
+    background-color: #eef;
+}
+
 /* Checkbox styling */
 .plugin-item input {
     margin-right: 10px;
@@ -101,10 +105,6 @@
 
 /* Style for the folder list container */
 .folder-list {
-    max-height: 150px;
-    /* Limit height */
-    overflow-y: auto;
-    /* Enable vertical scrolling */
     border: 1px solid #ccc;
     /* Border around the list */
     padding: 10px;

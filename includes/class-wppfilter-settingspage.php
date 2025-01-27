@@ -21,14 +21,12 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
          * Render the settings page.
          */
         public static function render_settings_page() {
-            // Cache the results of get_plugins() and get_option() to minimize function calls
             $plugins = get_plugins();
             $plugins_to_hide = get_option( 'wpf_plugins_to_hide', array() );
             $all_hidden = count( $plugins_to_hide ) === count( $plugins );
             $hide_unused_folders = get_option( 'wpf_hide_unused_plugin_status', array() );
             $hidden_tab_position = get_option( 'wpf_hidden_tab_position', 'after_active' );
 
-            // Ensure $hide_unused_folders is an array
             if ( ! is_array( $hide_unused_folders ) ) {
                 $hide_unused_folders = array();
             }
@@ -64,14 +62,11 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
                                 <input type="checkbox" id="toggle_select_all_folders">
                                 <strong><?php echo esc_html__( 'Toggle Select All', 'wp-plugin-filter' ); ?></strong>
                             </label>
-                        
 
                             <div class="folder-list">
-                            
                                 <?php self::render_folder_checkboxes( $hide_unused_folders ); ?>
                             </div>
                         </div>
-                     
 
                         <div class="card">
                             <h2 class="title"><?php echo esc_html__( 'Hidden Tab Position', 'wp-plugin-filter' ); ?></h2>
@@ -116,12 +111,12 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
                 'active' => esc_html__( 'Active Plugins', 'wp-plugin-filter' ),
                 'hidden' => esc_html__( 'Hidden Plugins', 'wp-plugin-filter' ),
                 'inactive' => esc_html__( 'Inactive', 'wp-plugin-filter' ),
-                'recently_activated' => esc_html__( 'Recently Activated', 'wp-plugin-filter' ),
+                'recently_activated' => esc_html__( 'Recently Active', 'wp-plugin-filter' ),
                 'upgrade' => esc_html__( 'Update Available', 'wp-plugin-filter' ),
                 'mustuse' => esc_html__( 'mu-plugins', 'wp-plugin-filter' ),
                 'dropins' => esc_html__( 'Drop-ins', 'wp-plugin-filter' ),
-                'auto-update-enabled' => esc_html__( 'Auto updates Enabled', 'wp-plugin-filter' ),
-                'auto-update-disabled' => esc_html__( 'Auto updates Disabled', 'wp-plugin-filter' ),
+                'auto-update-enabled' => esc_html__( 'Auto-updates Enabled', 'wp-plugin-filter' ),
+                'auto-update-disabled' => esc_html__( 'Auto-updates Disabled', 'wp-plugin-filter' ),
             );
             foreach ( $folders as $key => $label ) {
                 ?>

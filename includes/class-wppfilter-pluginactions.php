@@ -40,31 +40,31 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
          */
         public function add_hidden_plugins_tab( $views ) {
             $hidden_plugins_count = count( get_option( 'wpf_plugins_to_hide', array() ) );
-            $hidden_plugins_url   = add_query_arg(
-                array(
-                    'plugin_status' => 'hidden',
-                ),
-                'plugins.php'
-            );
-
-            $hidden_view = sprintf(
-                '<li class="hidden"><a href="%s">%s <span class="count">(%d)</span></a></li>',
-                esc_url( $hidden_plugins_url ),
-                esc_html__( 'Hidden', 'wp-plugin-filter' ),
-                $hidden_plugins_count
-            );
-
-            $hidden_tab_position = get_option( 'wpf_hidden_tab_position', 'after_active' );
-
-            // Add the `hidden` tab after `active` if the position is set to `after_active`.
-            if ( $hidden_tab_position === 'after_active' && isset( $views['active'] ) ) {
-                $views = $this->insert_after_key( $views, 'active', array( 'hidden' => $hidden_view ) );
-            } else {
-                // If the condition fails, append `hidden` to the end of the array.
-                $views['hidden'] = $hidden_view;
+        
+            if ( $hidden_plugins_count > 0 ) {
+                $hidden_plugins_url = add_query_arg(
+                    array(
+                        'plugin_status' => 'hidden',
+                    ),
+                    'plugins.php'
+                );
+        
+                $hidden_view = sprintf(
+                    '<a href="%s">%s <span class="count">(%d)</span></a>',
+                    esc_url( $hidden_plugins_url ),
+                    esc_html__( 'Hidden', 'wp-plugin-filter' ),
+                    $hidden_plugins_count
+                );
+        
+                $hidden_tab_position = get_option( 'wpf_hidden_tab_position', 'after_active' );
+        
+                if ( $hidden_tab_position === 'after_active' && isset( $views['active'] ) ) {
+                    $views = $this->insert_after_key( $views, 'active', array( 'hidden' => $hidden_view ) );
+                } else {
+                    $views['hidden'] = $hidden_view;
+                }
             }
-
-            // Optionally hide unused folders
+        
             $hide_unused_folders = get_option( 'wpf_hide_unused_plugin_status', array() );
             if ( ! empty( $hide_unused_folders ) ) {
                 foreach ( $hide_unused_folders as $folder ) {
@@ -73,10 +73,9 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
                     }
                 }
             }
-
+        
             return $views;
-        }
-
+        }        
 
         /**
          * Insert an element after a specific key in an associative array.
@@ -289,36 +288,39 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
          * @return string The modified redirect URL.
          */
         public function handle_bulk_actions( $redirect_to, $doaction, $plugin_ids ) {
-            // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-            if ( ! isset( $_REQUEST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['_wpnonce'] ) ), 'bulk-plugins' ) ) {
-                return $redirect_to; // Nonce verification failed.
-            }
-
-            $hidden_plugins = get_option( 'wpf_plugins_to_hide', array() );
+            ob_start();
 
             if ( 'hide-selected' === $doaction ) {
-                foreach ( $plugin_ids as $plugin_file ) {
-                    $plugin_file = sanitize_text_field( wp_unslash( $plugin_file ) );
-                    if ( ! in_array( $plugin_file, $hidden_plugins, true ) ) {
-                        $hidden_plugins[] = $plugin_file;
-                    }
+                $hidden_plugins = get_option( 'wpf_plugins_to_hide', array() );
+
+                if ( ! is_array( $hidden_plugins ) ) {
+                    $hidden_plugins = array();
                 }
-                update_option( 'wpf_plugins_to_hide', $hidden_plugins );
-                $redirect_to = add_query_arg( 'bulk_hidden_plugins', count( $plugin_ids ), $redirect_to );
-            }
 
-            if ( 'unhide-selected' === $doaction ) {
-                $plugin_ids = array_map( 'sanitize_text_field', wp_unslash( $plugin_ids ) );
+                $hidden_plugins = array_unique( array_merge( $hidden_plugins, $plugin_ids ) );
+
+                update_option( 'wpf_plugins_to_hide', $hidden_plugins );
+
+                $redirect_to = add_query_arg( 'bulk_hide_plugins', count( $plugin_ids ), 'plugins.php?plugin_status=hidden' );
+            } elseif ( 'unhide-selected' === $doaction ) {
+                $hidden_plugins = get_option( 'wpf_plugins_to_hide', array() );
+
+                if ( ! is_array( $hidden_plugins ) ) {
+                    $hidden_plugins = array();
+                }
+
                 $hidden_plugins = array_diff( $hidden_plugins, $plugin_ids );
+
                 update_option( 'wpf_plugins_to_hide', $hidden_plugins );
 
-                $redirect_to = remove_query_arg( 'plugin_status', $redirect_to );
-                $redirect_to = add_query_arg( 'bulk_unhidden_plugins', count( $plugin_ids ), $redirect_to );
+                $redirect_to = add_query_arg( 'bulk_unhide_plugins', count( $plugin_ids ), 'plugins.php' );
             }
+
+            ob_end_clean();
 
             return $redirect_to;
         }
-
+        
         /**
          * Register settings.
          */
@@ -330,5 +332,4 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
     }
 }
 
-// Initialize the class
 new WPPFilter_PluginActions();
