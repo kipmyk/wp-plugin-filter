@@ -22,7 +22,7 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
          */
         public static function render_settings_page() {
             $plugins = get_plugins();
-            $plugins_to_hide = get_option( 'wpf_plugins_to_hide', array() );
+            $plugins_to_hide = (array) get_option( 'wpf_plugins_to_hide', array() );
             $all_hidden = count( $plugins_to_hide ) === count( $plugins );
             $hide_unused_folders = get_option( 'wpf_hide_unused_plugin_status', array() );
             $hidden_tab_position = get_option( 'wpf_hidden_tab_position', 'after_active' );
@@ -69,12 +69,17 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
                         </div>
 
                         <div class="card">
-                            <h2 class="title"><?php echo esc_html__( 'Hidden Tab Position', 'wp-plugin-filter' ); ?></h2>
-                            <p><?php echo esc_html__( 'Choose the position of the "Hidden" tab in the plugin status links.', 'wp-plugin-filter' ); ?></p>
+                            <h2 class="title"><?php echo esc_html__( 'Hidden Plugins Status Position', 'wp-plugin-filter' ); ?></h2>
+                            <p><?php echo esc_html__( 'Choose the position of the "Hidden" status link in the plugin status links.', 'wp-plugin-filter' ); ?></p>
                             <select name="wpf_hidden_tab_position">
-                                <option value="after_active" <?php selected( $hidden_tab_position, 'after_active' ); ?>><?php echo esc_html__( 'After Active', 'wp-plugin-filter' ); ?></option>
-                                <option value="default" <?php selected( $hidden_tab_position, 'default' ); ?>><?php echo esc_html__( 'Default Position', 'wp-plugin-filter' ); ?></option>
+                                <option value="after_active" <?php echo ( isset( $hidden_tab_position ) && $hidden_tab_position === 'after_active' ) ? 'selected' : ''; ?>>
+                                    <?php echo esc_html__( 'After Active', 'wp-plugin-filter' ); ?>
+                                </option>
+                                <option value="default" <?php echo ( isset( $hidden_tab_position ) && $hidden_tab_position === 'default' ) ? 'selected' : ''; ?>>
+                                    <?php echo esc_html__( 'Default Position', 'wp-plugin-filter' ); ?>
+                                </option>
                             </select>
+
                         </div>
                         
                         <?php submit_button( esc_html__( 'Save Settings', 'wp-plugin-filter' ) ); ?>
@@ -123,7 +128,7 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
                 <label class="folder-item">
                     <input type="checkbox" name="wpf_hide_unused_plugin_status[]" value="<?php echo esc_attr( $key ); ?>" <?php checked( in_array( $key, $hide_unused_folders, true ) ); ?>>
                     <?php echo esc_html( $label ); ?>
-                </label><br>
+                </label>
                 <?php
             }
         }
