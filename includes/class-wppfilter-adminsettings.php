@@ -55,6 +55,11 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
             );
         }
 
+        const PLUGINS_SETTING_ARGS_HIDE = array(
+            'type' => 'array',
+            'sanitize_callback' => array( 'WPPFilter_AdminSettings', 'sanitize_plugins' ),
+            'default' => array()
+        );
         /**
          * Register the plugin settings.
          */
@@ -62,21 +67,16 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
             register_setting(
                 'wpf_custom_plugin_filter_group',
                 'wpf_plugins_to_hide',
-                array(
-                    'type'              => 'array',
-                    'sanitize_callback' => array( $this, 'sanitize_plugins' ),
-                    'default'           => array(),
-                )
+                self::PLUGINS_SETTING_ARGS_HIDE
             );
         }
-
         /**
          * Sanitize the selected plugins.
          *
          * @param array $plugins The selected plugins.
          * @return array The sanitized plugins.
          */
-        public function sanitize_plugins( $plugins ) {
+        public static function sanitize_plugins( $plugins ) {
             if ( ! is_array( $plugins ) ) {
                 return array();
             }
@@ -108,5 +108,6 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 
             return array_merge( array( $settings_link, $docs_link, $support_link ), $links );
         }
+        
     }
 }

@@ -31,15 +31,33 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
             add_action( 'admin_init', array( $this, 'handle_individual_action' ) );
             add_action( 'admin_init', array( $this, 'register_settings' ) );
         }
-
+        
         /**
          * Add the hidden plugins tab to the plugin status links.
          *
          * @param array $views The existing links.
          * @return array The modified links.
          */
+
         public function add_hidden_plugins_tab( $views ) {
             $hidden_plugins_count = count( get_option( 'wpf_plugins_to_hide', array() ) );
+
+        
+            if ( empty( $plugins_to_hide ) ) {
+                $total_plugins_count = count( get_plugins() ) - $hidden_plugins_count;
+                
+                // phpcs:disable WordPress.Security.NonceVerification.Recommended
+                $is_plugins_page = isset( $_GET['plugin_status'] ) ? $_GET['plugin_status'] === 'all' : true;
+                
+                // phpcs:disable WordPress.Security.NonceVerification.Recommended
+                $views['all'] = sprintf(
+                    '<a href="%s" class="%s">%s <span class="count">(%d)</span></a>',
+                    esc_url( 'plugins.php' ),
+                    $is_plugins_page ? 'current' : '',
+                    esc_html__( 'Visible', 'wp-plugin-filter' ),
+                    $total_plugins_count
+                );
+            }            
         
             if ( $hidden_plugins_count > 0 ) {
                 $hidden_plugins_url = add_query_arg(
@@ -49,9 +67,15 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
                     'plugins.php'
                 );
         
+                // phpcs:disable WordPress.Security.NonceVerification.Recommended
+                $current_class = ( isset( $_REQUEST['plugin_status'] ) && 
+                // phpcs:disable WordPress.Security.NonceVerification.Recommended
+                'hidden' === $_REQUEST['plugin_status'] ) ? ' class="current"' : ''; 
+        
                 $hidden_view = sprintf(
-                    '<a href="%s">%s <span class="count">(%d)</span></a>',
+                    '<a href="%s"%s>%s <span class="count">(%d)</span></a>',
                     esc_url( $hidden_plugins_url ),
+                    $current_class,
                     esc_html__( 'Hidden', 'wp-plugin-filter' ),
                     $hidden_plugins_count
                 );
@@ -65,7 +89,7 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
                 }
             }
         
-            $hide_unused_folders = get_option( 'wpf_hide_unused_plugin_status', array() );
+            $hide_unused_folders = (array) get_option( 'wpf_hide_unused_plugin_status', array() );
             if ( ! empty( $hide_unused_folders ) ) {
                 foreach ( $hide_unused_folders as $folder ) {
                     if ( isset( $views[ $folder ] ) ) {
@@ -75,7 +99,8 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
             }
         
             return $views;
-        }        
+        }
+
 
         /**
          * Insert an element after a specific key in an associative array.
@@ -102,27 +127,32 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
          * @param array $plugins The list of all plugins.
          * @return array The filtered list of plugins.
          */
-        public function filter_plugins_list( $plugins ) {
-            $plugins_to_hide = get_option( 'wpf_plugins_to_hide', array() );
+        public function filter_plugins_list($plugins) {
+            $plugins_to_hide = get_option('wpf_plugins_to_hide', array());
+        
             // phpcs:disable WordPress.Security.NonceVerification.Recommended
-            if ( isset( $_REQUEST['plugin_status'] ) && 'hidden' === $_REQUEST['plugin_status'] ) { 
-            // phpcs:enable WordPress.Security.NonceVerification.Recommended
+            if (isset($_REQUEST['plugin_status']) && 'hidden' === $_REQUEST['plugin_status']) {
+                // phpcs:enable WordPress.Security.NonceVerification.Recommended
+                // On the 'hidden' status page, show only the hidden plugins
                 $filtered_plugins = array();
-
-                foreach ( $plugins_to_hide as $plugin_file ) {
-                    if ( isset( $plugins[ $plugin_file ] ) ) {
-                        $filtered_plugins[ $plugin_file ] = $plugins[ $plugin_file ];
+        
+                foreach ($plugins_to_hide as $plugin_file) {
+                    if (isset($plugins[$plugin_file])) {
+                        $filtered_plugins[$plugin_file] = $plugins[$plugin_file];
                     }
                 }
-
+        
                 return $filtered_plugins;
             } else {
-                foreach ( $plugins_to_hide as $plugin_file ) {
-                    if ( isset( $plugins[ $plugin_file ] ) ) {
-                        unset( $plugins[ $plugin_file ] );
+                // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+                if (isset($_SERVER['PHP_SELF']) && strpos($_SERVER['PHP_SELF'], 'plugins.php') !== false) {
+                    foreach ($plugins_to_hide as $plugin_file) {
+                        if (isset($plugins[$plugin_file])) {
+                            unset($plugins[$plugin_file]);
+                        }
                     }
                 }
-
+        
                 return $plugins;
             }
         }
@@ -219,7 +249,7 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
          * @param string $context The context.
          * @return array The modified actions.
          */
-        public function add_hide_unhide_plugin_link( $actions, $plugin_file, $plugin_data, $context ) {
+        public function add_hide_unhide_plugin_link( $actions, $plugin_file, $plugin_data, $context ) {            
             $plugins_to_hide = get_option( 'wpf_plugins_to_hide', array() );
             // phpcs:disable WordPress.Security.NonceVerification.Recommended
             if ( isset( $_REQUEST['plugin_status'] ) && 'hidden' === $_REQUEST['plugin_status'] ) {
@@ -321,14 +351,84 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
             return $redirect_to;
         }
         
-        /**
-         * Register settings.
-         */
-        public function register_settings() {
-            register_setting( 'wpf_custom_plugin_filter_group', 'wpf_plugins_to_hide' );
-            register_setting( 'wpf_custom_plugin_filter_group', 'wpf_hide_unused_plugin_status' );
-            register_setting( 'wpf_custom_plugin_filter_group', 'wpf_hidden_tab_position' );
+
+    /**
+     * Setting registration arguments
+     */
+    const PLUGINS_SETTING_ARGS_HIDE = array(
+        'type' => 'array',
+        'sanitize_callback' => array( 'WPPFilter_PluginActions', 'sanitize_plugins' ),
+        'default' => array()
+    );
+    const PLUGINS_SETTING_ARGS = array(
+        'type' => 'array',
+        'sanitize_callback' => array( 'WPPFilter_PluginActions', 'sanitize_plugins_static' ),
+        'default' => array()
+    );
+
+    const PLUGIN_STATUS_ARGS = array(
+        'type' => 'array',
+        'sanitize_callback' => array( 'WPPFilter_PluginActions', 'sanitize_status_static' ),
+        'default' => array()
+    );
+
+    const TAB_POSITION_ARGS = array(
+        'type' => 'string',
+        'sanitize_callback' => 'sanitize_text_field',
+        'default' => 'after_active'
+    );
+
+    /**
+     * Register settings.
+     */
+    public function register_settings() {
+        register_setting(
+            'wpf_custom_plugin_filter_group',
+            'wpf_plugins_to_hide',
+            self::PLUGINS_SETTING_ARGS
+        );
+        register_setting(
+            'wpf_custom_plugin_filter_group',
+            'wpf_hide_unused_plugin_status',
+            self::PLUGIN_STATUS_ARGS
+        );
+        register_setting(
+            'wpf_custom_plugin_filter_group',
+            'wpf_hidden_tab_position',
+            self::TAB_POSITION_ARGS
+        );
+    }
+
+    /**
+     * Static sanitize method for plugins
+     *
+     * @param mixed $plugins The plugins value to sanitize
+     * @return array Sanitized plugins array
+     */
+    public static function sanitize_plugins_static($plugins) {
+        if (!is_array($plugins)) {
+            // If it's not an array, return an empty array or handle as needed
+            return array();
         }
+        // If it is an array, sanitize each element
+        return array_map('sanitize_text_field', $plugins);
+    }
+
+    /**
+     * Static sanitize method for plugin status
+     *
+     * @param mixed $status The status value to sanitize
+     * @return array Sanitized status array
+     */
+    public static function sanitize_status_static($status) {
+        if (!is_array($status)) {
+            // If it's not an array, return an empty array or handle as needed
+            return array();
+        }
+        // If it is an array, sanitize each element
+        return array_map('sanitize_text_field', $status);
+    }        
+
     }
 }
 
