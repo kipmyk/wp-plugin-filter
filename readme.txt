@@ -2,7 +2,7 @@
 Contributors: mikekipruto
 Tags: filter, hide, admin, management
 Requires at least: 6.3
-Tested up to: 6.7.1
+Tested up to: 6.9.4
 Requires PHP: 7.0
 Stable tag: 1.3.0
 License: GPLv2 or later
@@ -31,7 +31,7 @@ Once activated, WP Plugin Filter provides an easy-to-use interface where you can
 
 == Support & Documentation: == 
 
-You can check out our [Documentation](https://kipmyk.co.ke/docs/) to get started with WP Plugin Filter and explore how to use it effectively. If you encounter any issues or need help, visit the [Support Forum](https://wordpress.org/support/plugin/wp-plugin-filter/#new-topic-0) to post your query or read through existing topics for solutions.
+You can check out our [Documentation](https://mike.co.ke/wordpress-category/wp-plugin-filter/) to get started with WP Plugin Filter and explore how to use it effectively. If you encounter any issues or need help, visit the [Support Forum](https://wordpress.org/support/plugin/wp-plugin-filter/#new-topic-0) to post your query or read through existing topics for solutions.
 
 == Frequently Asked Questions ==
 

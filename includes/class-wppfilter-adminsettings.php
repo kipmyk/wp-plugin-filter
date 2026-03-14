@@ -103,7 +103,7 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
         public function plugin_action_links( $links ) {
             $settings_page = is_multisite() ? 'settings.php' : 'options-general.php';
             $settings_link = '<a href="' . esc_url( network_admin_url( $settings_page ) . '?page=wp-plugin-filter' ) . '">' . esc_html( 'Settings', 'wp-plugin-filter' ) . '</a>';
-            $docs_link     = '<a href="https://kipmyk.co.ke/docs" target="_blank">' . esc_html( 'Docs', 'wp-plugin-filter' ) . '</a>';
+            $docs_link     = '<a href="https://mike.co.ke/wordpress-category/wp-plugin-filter/" target="_blank">' . esc_html( 'Docs', 'wp-plugin-filter' ) . '</a>';
             $support_link  = '<a href="https://wordpress.org/support/plugin/wp-plugin-filter/#new-topic-0" target="_blank">' . esc_html( 'Support', 'wp-plugin-filter' ) . '</a>';
 
             return array_merge( array( $settings_link, $docs_link, $support_link ), $links );
