@@ -4,7 +4,7 @@
  * Description: This plugin allows you to hide selected plugins from the plugins list.
  * Version: 1.3.0
  * Author: Mike Kipruto
- * Author URI: https://kipmyk.co.ke/
+ * Author URI: https://mike.co.ke/
  * Text Domain: wp-plugin-filter
  * License: GPL2
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
