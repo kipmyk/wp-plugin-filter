@@ -21,6 +21,10 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
          * Render the settings page.
          */
         public static function render_settings_page() {
+            if ( ! WPPFilter_AdminSettings::current_user_has_access() ) {
+                wp_die( esc_html__( 'You do not have sufficient permissions to access this page.', 'wp-plugin-filter' ) );
+            }
+
             $plugins = get_plugins();
             $plugins_to_hide = (array) get_option( 'wpf_plugins_to_hide', array() );
             $all_hidden = count( $plugins_to_hide ) === count( $plugins );
@@ -37,6 +41,7 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
                 <div class="wpf-settings-container">
                     <form method="post" action="options.php">
                         <?php settings_fields( 'wpf_custom_plugin_filter_group' ); ?>
+                        
                         <div class="card">
                             <h2 class="title"><?php echo esc_html__( 'Manage Hidden Plugins', 'wp-plugin-filter' ); ?></h2>
                             <p><?php echo esc_html__( 'Select the plugins you want to hide from the plugins list. Hidden plugins will still remain active if activated.', 'wp-plugin-filter' ); ?></p>
@@ -79,7 +84,14 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
                                     <?php echo esc_html__( 'Default Position', 'wp-plugin-filter' ); ?>
                                 </option>
                             </select>
+                        </div>
 
+                        <div class="card">
+                            <h2 class="title"><?php echo esc_html__( 'Access & Role Control', 'wp-plugin-filter' ); ?></h2>
+                            <p><?php echo esc_html__( 'Select the roles that are allowed to access the settings page and hide/unhide plugins. Administrators always have access.', 'wp-plugin-filter' ); ?></p>
+                            <div class="folder-list">
+                                <?php self::render_role_checkboxes(); ?>
+                            </div>
                         </div>
                         
                         <?php submit_button( esc_html__( 'Save Settings', 'wp-plugin-filter' ) ); ?>
@@ -128,6 +140,33 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
                 <label class="folder-item">
                     <input type="checkbox" name="wpf_hide_unused_plugin_status[]" value="<?php echo esc_attr( $key ); ?>" <?php checked( in_array( $key, $hide_unused_folders, true ) ); ?>>
                     <?php echo esc_html( $label ); ?>
+                </label>
+                <?php
+            }
+        }
+
+        /**
+         * Render the role checkboxes.
+         */
+        private static function render_role_checkboxes() {
+            $editable_roles = get_editable_roles();
+            $allowed_roles  = (array) get_option( 'wpf_allowed_roles', array() );
+
+            foreach ( $editable_roles as $role_key => $role_data ) {
+                if ( 'administrator' === $role_key ) {
+                    // Administrator is always allowed
+                    ?>
+                    <label class="folder-item">
+                        <input type="checkbox" checked disabled>
+                        <span><strong><?php echo esc_html( $role_data['name'] ); ?></strong> (<?php echo esc_html__( 'Always Allowed', 'wp-plugin-filter' ); ?>)</span>
+                    </label>
+                    <?php
+                    continue;
+                }
+                ?>
+                <label class="folder-item">
+                    <input type="checkbox" name="wpf_allowed_roles[]" value="<?php echo esc_attr( $role_key ); ?>" <?php checked( in_array( $role_key, $allowed_roles, true ) ); ?>>
+                    <span><?php echo esc_html( $role_data['name'] ); ?></span>
                 </label>
                 <?php
             }

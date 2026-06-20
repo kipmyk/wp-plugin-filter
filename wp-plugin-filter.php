@@ -2,7 +2,7 @@
 /**
  * Plugin Name: WP Plugin Filter
  * Description: This plugin allows you to hide selected plugins from the plugins list.
- * Version: 1.3.0
+ * Version: 1.3.1
  * Author: Mike Kipruto
  * Author URI: https://mike.co.ke/
  * Text Domain: wp-plugin-filter
@@ -28,11 +28,11 @@ new WPPFilter_AdminSettings();
  */
 function wppfilter_enqueue_scripts($hook_suffix) {
     // Check if we are on the plugin settings page
-    if ( 'settings_page_wp-plugin-filter' !== $hook_suffix ) {
+    if ( 'toplevel_page_wp-plugin-filter' !== $hook_suffix ) {
         return;
     }
 
-    wp_enqueue_style( 'wppfilter-style', plugin_dir_url( __FILE__ ) . 'assets/css/style.css' );
-    wp_enqueue_script( 'wppfilter-script', plugin_dir_url( __FILE__ ) . 'assets/js/script.js', array( 'jquery' ), false, true );
+    wp_enqueue_style( 'wppfilter-style', plugin_dir_url( __FILE__ ) . 'assets/css/style.css', array(), '1.3.1' );
+    wp_enqueue_script( 'wppfilter-script', plugin_dir_url( __FILE__ ) . 'assets/js/script.js', array(), '1.3.1', true );
 }
 add_action( 'admin_enqueue_scripts', 'wppfilter_enqueue_scripts' );

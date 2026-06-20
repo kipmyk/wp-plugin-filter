@@ -2,9 +2,9 @@
 Contributors: mikekipruto
 Tags: filter, hide, admin, management
 Requires at least: 6.3
-Tested up to: 6.9.4
+Tested up to: 7.0
 Requires PHP: 7.0
-Stable tag: 1.3.0
+Stable tag: 1.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,7 +27,7 @@ Once activated, WP Plugin Filter provides an easy-to-use interface where you can
 
 1. Upload the `wp-plugin-filter` folder to the `/wp-content/plugins/` directory.
 2. Activate the plugin through the 'Plugins' menu in WordPress.
-3. Once you are logged in, go to Settings > WP PluginFilter. From there, you can select individual plugins to hide or use the "Toggle All" option to select all plugins and then save the changes.
+3. Once you are logged in, go to the dedicated **Plugin Filter** menu in the admin dashboard sidebar (located directly below the Plugins menu). From there, you can select individual plugins to hide, configure status group visibility, and set user role access permissions.
 
 == Support & Documentation: == 
 
@@ -39,9 +39,16 @@ You can check out our [Documentation](https://mike.co.ke/wordpress-category/wp-p
 
 Yes, hiding the plugins from the plugin list does not deactivate or uninstall them. The hidden plugins will continue to function as usual; they are just not visible in the plugins list.
 
-= How can I unhide a plugin that I previously hidden? =
+= How can I unhide a plugin that I previously hid? =
 
-To unhide a plugin, go to 'WP Plugin Filter' in the 'Settings' menu, uncheck the corresponding plugin, and click the "Save Changes" button.
+There are three ways to unhide a plugin:
+1. Click the **Hidden** tab on the plugins list page, find the plugin, and click the **Unhide** row action link.
+2. Use the checkbox next to the plugin(s) under the **Hidden** tab and select the **Unhide** bulk action.
+3. Go to the **Plugin Filter** menu page in the admin dashboard, uncheck the plugins you wish to make visible, and click the **Save Settings** button.
+
+= Who has access to configure the plugin filter settings? =
+
+By default, any administrator (users with the `manage_options` capability) or users authorized to manage plugins (the `activate_plugins` capability) can access the settings. You can delegate or restrict access to other user roles (like Editor or Author) via the **Access & Role Control** section on the Plugin Filter settings page.
 
 = Will this plugin affect the performance of my website? =
 
@@ -53,6 +60,15 @@ No, this plugin is lightweight and designed to have minimal impact on your websi
    ![Screenshot](https://example.com/wp-content/plugins/wp-plugin-filter/assets/screenshot.png)
 
 == Changelog ==
+
+== 1.3.1 - 2026-06-20 ==
+
+* New Feature: Added Access & Role Control settings to restrict plugin filter configuration to specific user roles.
+* Improvement: Moved settings page to a dedicated top-level admin menu positioned after Plugins.
+* Security: Added capability and role checks to hide/unhide and bulk action endpoints.
+* Bug Fix: Fixed undefined variable causing the "Visible" tab to show incorrectly.
+* Bug Fix: Fixed enqueued assets versioning and removed discouraged translation load.
+* Bug Fix: Cleaned up duplicate admin settings files and removed hidden OS files.
 
 == 1.3.0 - 2025-01-30 ==
 
