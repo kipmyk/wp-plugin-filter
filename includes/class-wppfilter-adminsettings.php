@@ -856,17 +856,17 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 			if ( ! function_exists( 'get_plugins' ) ) {
 				require_once ABSPATH . 'wp-admin/includes/plugin.php';
 			}
-			$installed_list  = array_keys( get_plugins() );
-			$prev_mode       = (string) $get_opt( 'wpf_filter_mode', 'blacklist' );
-			$prev_selected   = array_values( array_intersect( (array) $get_opt( 'wpf_plugins_to_hide', array() ), $installed_list ) );
-			$prev_hidden     = ( 'whitelist' === $prev_mode ) ? array_values( array_diff( $installed_list, $prev_selected ) ) : $prev_selected;
+			$installed_list = array_keys( get_plugins() );
+			$prev_mode      = (string) $get_opt( 'wpf_filter_mode', 'blacklist' );
+			$prev_selected  = array_values( array_intersect( (array) $get_opt( 'wpf_plugins_to_hide', array() ), $installed_list ) );
+			$prev_hidden    = ( 'whitelist' === $prev_mode ) ? array_values( array_diff( $installed_list, $prev_selected ) ) : $prev_selected;
 
 			$raw_plugins = isset( $_POST['wpf_plugins_to_hide'] ) && is_array( $_POST['wpf_plugins_to_hide'] )
 				? array_map( 'sanitize_text_field', wp_unslash( $_POST['wpf_plugins_to_hide'] ) )
 				: array();
 			$new_select  = self::sanitize_plugins( $raw_plugins );
 			$set_opt( 'wpf_plugins_to_hide', $new_select );
-			$new_hidden  = ( 'whitelist' === $new_filter_mode ) ? array_values( array_diff( $installed_list, $new_select ) ) : $new_select;
+			$new_hidden = ( 'whitelist' === $new_filter_mode ) ? array_values( array_diff( $installed_list, $new_select ) ) : $new_select;
 
 			foreach ( array_diff( $new_hidden, $prev_hidden ) as $plugin_file ) {
 				WPPFilter_ActivityLog::record( 'hidden', $plugin_file, '', $is_network );

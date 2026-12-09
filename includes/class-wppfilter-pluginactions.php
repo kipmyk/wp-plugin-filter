@@ -486,14 +486,20 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 			// Determine requested action from GET or POST (single or bulk).
 			$actions_to_check = array();
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			if ( isset( $_REQUEST['action'] ) && is_scalar( $_REQUEST['action'] ) && '-1' !== (string) $_REQUEST['action'] ) {
+			if ( isset( $_REQUEST['action'] ) && is_scalar( $_REQUEST['action'] ) ) {
 				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-				$actions_to_check[] = sanitize_key( wp_unslash( (string) $_REQUEST['action'] ) );
+				$req_action = sanitize_key( wp_unslash( (string) $_REQUEST['action'] ) );
+				if ( '' !== $req_action && '-1' !== $req_action ) {
+					$actions_to_check[] = $req_action;
+				}
 			}
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			if ( isset( $_REQUEST['action2'] ) && is_scalar( $_REQUEST['action2'] ) && '-1' !== (string) $_REQUEST['action2'] ) {
+			if ( isset( $_REQUEST['action2'] ) && is_scalar( $_REQUEST['action2'] ) ) {
 				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-				$actions_to_check[] = sanitize_key( wp_unslash( (string) $_REQUEST['action2'] ) );
+				$req_action2 = sanitize_key( wp_unslash( (string) $_REQUEST['action2'] ) );
+				if ( '' !== $req_action2 && '-1' !== $req_action2 ) {
+					$actions_to_check[] = $req_action2;
+				}
 			}
 
 			$blocked_actions = array( 'deactivate', 'deactivate-selected', 'delete-selected' );
