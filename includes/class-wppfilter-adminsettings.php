@@ -138,7 +138,7 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 		 * @return string
 		 */
 		public static function get_menu_icon_data_uri() {
-			$svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="2 2 20 20"><path fill="black" d="M3 4.5A1.5 1.5 0 0 1 4.5 3h15a1.5 1.5 0 0 1 1.15 2.46L14.5 12.84V19a1 1 0 0 1-1.45.89l-3-1.5A1 1 0 0 1 9.5 17.5v-4.66L3.35 5.46A1.5 1.5 0 0 1 3 4.5z"/></svg>';
+			$svg = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="2 2 20 20" aria-hidden="true"><path fill="#a7aaad" d="M3 4.5A1.5 1.5 0 0 1 4.5 3h15a1.5 1.5 0 0 1 1.15 2.46L14.5 12.84V19a1 1 0 0 1-1.45.89l-3-1.5A1 1 0 0 1 9.5 17.5v-4.66L3.35 5.46A1.5 1.5 0 0 1 3 4.5z"/></svg>';
 			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
 			return 'data:image/svg+xml;base64,' . base64_encode( $svg );
 		}

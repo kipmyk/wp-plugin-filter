@@ -64,22 +64,94 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 			$form_action = $is_network
 				? network_admin_url( 'edit.php?action=wpf_save_network_settings' )
 				: admin_url( 'options.php' );
+
+			$total_plugins  = count( $plugins );
+			$hidden_count   = count( $plugins_to_hide );
+			$visible_count  = max( 0, $total_plugins - $hidden_count );
+			$groups_count   = count( $plugin_groups );
+			$hardening_tags = array();
+			if ( $stealth_mode ) {
+				$hardening_tags[] = __( 'Stealth', 'wp-plugin-filter' );
+			}
+			if ( $lock_protected ) {
+				$hardening_tags[] = __( 'Locked', 'wp-plugin-filter' );
+			}
+			if ( $hide_update_badges ) {
+				$hardening_tags[] = __( 'Quiet Updates', 'wp-plugin-filter' );
+			}
+			$hardening_label = ! empty( $hardening_tags )
+				? implode( ' · ', $hardening_tags )
+				: __( 'Standard', 'wp-plugin-filter' );
 			?>
 			<div class="wrap wpf-settings-wrap">
-				<div class="wpf-header">
+				<header class="wpf-header">
 					<div class="wpf-header-title">
 						<h1>
-							<?php echo esc_html__( 'WP Plugin Filter Settings', 'wp-plugin-filter' ); ?>
+							<?php echo esc_html__( 'WP Plugin Filter', 'wp-plugin-filter' ); ?>
 							<span class="wpf-version-badge">v<?php echo esc_html( WPPFILTER_VERSION ); ?></span>
 						</h1>
 						<p class="wpf-subtitle">
-							<?php echo esc_html__( 'Hide selected plugins, organize plugins into custom tabs, and configure role-based visibility.', 'wp-plugin-filter' ); ?>
+							<?php echo esc_html__( 'Control plugin visibility, custom Plugins tabs, and agency handoff protection.', 'wp-plugin-filter' ); ?>
 						</p>
 					</div>
 					<div class="wpf-header-actions">
-						<a class="button button-secondary wpf-touch-btn" href="<?php echo esc_url( WPPFilter_AdminSettings::get_plugins_page_url() ); ?>">
-							<?php echo esc_html__( 'View Plugins List', 'wp-plugin-filter' ); ?>
+						<a class="wpf-btn wpf-btn-secondary wpf-touch-btn" href="<?php echo esc_url( WPPFilter_AdminSettings::get_plugins_page_url() ); ?>">
+							<?php echo esc_html__( 'Plugins List', 'wp-plugin-filter' ); ?>
 						</a>
+						<button type="submit" form="wpf-settings-form" class="wpf-btn wpf-btn-primary wpf-touch-btn">
+							<svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+							<span><?php echo esc_html__( 'Save Settings', 'wp-plugin-filter' ); ?></span>
+						</button>
+					</div>
+				</header>
+
+				<div class="wpf-kpi-grid" aria-label="<?php echo esc_attr__( 'Plugin Filter summary metrics', 'wp-plugin-filter' ); ?>">
+					<div class="wpf-kpi-card">
+						<span class="wpf-kpi-label"><?php echo esc_html__( 'Installed', 'wp-plugin-filter' ); ?></span>
+						<span class="wpf-kpi-value" data-kpi-total="<?php echo esc_attr( (string) $total_plugins ); ?>"><?php echo esc_html( (string) $total_plugins ); ?></span>
+						<span class="wpf-kpi-caption">
+							<?php
+							printf(
+								/* translators: 1: active count, 2: inactive count. */
+								esc_html__( '%1$d active · %2$d inactive', 'wp-plugin-filter' ),
+								(int) $active_count,
+								(int) $inactive_count
+							);
+							?>
+						</span>
+					</div>
+
+					<div class="wpf-kpi-card">
+						<span class="wpf-kpi-label"><?php echo esc_html__( 'Hidden', 'wp-plugin-filter' ); ?></span>
+						<span class="wpf-kpi-value" id="wpf-kpi-hidden"><?php echo esc_html( (string) $hidden_count ); ?></span>
+						<span class="wpf-kpi-caption">
+							<span id="wpf-kpi-visible"><?php echo esc_html( (string) $visible_count ); ?></span>
+							<?php echo esc_html__( 'visible on Plugins list', 'wp-plugin-filter' ); ?>
+						</span>
+					</div>
+
+					<div class="wpf-kpi-card">
+						<span class="wpf-kpi-label"><?php echo esc_html__( 'Custom Tabs', 'wp-plugin-filter' ); ?></span>
+						<span class="wpf-kpi-value" id="wpf-kpi-groups"><?php echo esc_html( (string) $groups_count ); ?></span>
+						<span class="wpf-kpi-caption"><?php echo esc_html__( 'Organized plugin groups', 'wp-plugin-filter' ); ?></span>
+					</div>
+
+					<div class="wpf-kpi-card">
+						<span class="wpf-kpi-label"><?php echo esc_html__( 'Protection Mode', 'wp-plugin-filter' ); ?></span>
+						<span class="wpf-kpi-status <?php echo ! empty( $hardening_tags ) ? 'is-hardened' : 'is-standard'; ?>">
+							<?php echo esc_html( $hardening_label ); ?>
+						</span>
+						<span class="wpf-kpi-caption">
+							<?php
+							if ( 'non_whitelisted' === $visibility_mode ) {
+								echo esc_html__( 'Non-whitelisted users', 'wp-plugin-filter' );
+							} elseif ( 'specific_roles' === $visibility_mode ) {
+								echo esc_html__( 'Specific roles only', 'wp-plugin-filter' );
+							} else {
+								echo esc_html__( 'Global visibility', 'wp-plugin-filter' );
+							}
+							?>
+						</span>
 					</div>
 				</div>
 
@@ -97,7 +169,7 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 				<div id="wpf-status-toast" class="wpf-status-toast" role="status" aria-live="polite" hidden></div>
 
 				<div class="wpf-settings-container">
-					<form method="post" action="<?php echo esc_url( $form_action ); ?>">
+					<form id="wpf-settings-form" method="post" action="<?php echo esc_url( $form_action ); ?>">
 						<?php
 						if ( $is_network ) {
 							wp_nonce_field( 'wpf_network_settings_save', 'wpf_network_nonce' );
@@ -363,8 +435,8 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 										<?php
 										printf(
 											/* translators: %s: PHP constant definition code snippet. */
-											esc_html__( 'Emergency bypass: add %s to wp-config.php at any time to temporarily suspend all hiding, stealth, and lock rules.', 'wp-plugin-filter' ),
-											'<code>define( \'WPPF_DISABLE_HIDE\', true );</code>'
+											esc_html__( 'Emergency bypass: add %s to wp-config.php at any time to suspend all hiding, stealth, and lock rules.', 'wp-plugin-filter' ),
+											'<code class="wpf-tech-pill">define( \'WPPF_DISABLE_HIDE\', true );</code>'
 										);
 										?>
 									</p>
@@ -373,7 +445,10 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 						<?php endif; ?>
 
 						<div class="wpf-submit-bar">
-							<?php submit_button( esc_html__( 'Save Settings', 'wp-plugin-filter' ), 'primary wpf-touch-btn', 'submit', false ); ?>
+							<button type="submit" class="wpf-btn wpf-btn-primary wpf-touch-btn">
+								<svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+								<span><?php echo esc_html__( 'Save Settings', 'wp-plugin-filter' ); ?></span>
+							</button>
 						</div>
 					</form>
 				</div>

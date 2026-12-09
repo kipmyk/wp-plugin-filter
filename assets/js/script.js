@@ -15,6 +15,9 @@ class WPPluginFilterAdmin {
 		this.toggleSelectAll = document.getElementById('toggle_select_all');
 		this.emptySearchEl = document.getElementById('wpf-empty-search');
 		this.hiddenCountEl = document.querySelector('[data-count-for="hidden"]');
+		this.kpiHiddenEl = document.getElementById('wpf-kpi-hidden');
+		this.kpiVisibleEl = document.getElementById('wpf-kpi-visible');
+		this.kpiGroupsEl = document.getElementById('wpf-kpi-groups');
 		this.activeFilter = 'all';
 
 		// Presets
@@ -202,12 +205,27 @@ class WPPluginFilterAdmin {
 
 	updateHiddenCount() {
 		const count = this.pluginCheckboxes.filter((cb) => cb.checked).length;
+		const total = this.pluginCheckboxes.length;
 		if (this.hiddenCountEl) {
 			this.hiddenCountEl.textContent = String(count);
+		}
+		if (this.kpiHiddenEl) {
+			this.kpiHiddenEl.textContent = String(count);
+		}
+		if (this.kpiVisibleEl) {
+			this.kpiVisibleEl.textContent = String(Math.max(0, total - count));
 		}
 		if (this.resetHiddenBtn) {
 			this.resetHiddenBtn.disabled = count === 0;
 		}
+	}
+
+	updateGroupsCount() {
+		if (!this.kpiGroupsEl || !this.groupsContainer) {
+			return;
+		}
+		const count = this.groupsContainer.querySelectorAll('.wpf-group-item').length;
+		this.kpiGroupsEl.textContent = String(count);
 	}
 
 	updateSelectAllState() {
@@ -331,6 +349,7 @@ class WPPluginFilterAdmin {
 				confirmLabel: this.l10n.confirmDeleteAction || 'Remove Group',
 				onConfirm: () => {
 					groupCard.remove();
+					this.updateGroupsCount();
 					this.showToast(this.l10n.groupRemoved || 'Group removed.', 'success');
 				},
 			});
@@ -379,6 +398,7 @@ class WPPluginFilterAdmin {
 
 			this.groupsContainer.appendChild(fragment);
 			this.newGroupInput.value = '';
+			this.updateGroupsCount();
 			this.showToast(this.l10n.groupAdded || 'Custom group added.', 'success');
 		};
 
