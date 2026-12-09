@@ -2,371 +2,705 @@
 /**
  * Class WPPFilter_PluginActions
  *
- * Handles plugin actions such as hiding/unhiding plugins.
+ * Handles plugin list filtering, custom plugin group tabs, hide/unhide actions,
+ * protected plugin locking, and visual update-badge filtering.
  *
  * @package WPPluginFilter
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
-    exit; // Exit if accessed directly.
+	exit; // Exit if accessed directly.
 }
 
 if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 
-    /**
-     * Class WPPFilter_PluginActions
-     */
-    class WPPFilter_PluginActions {
+	/**
+	 * Class WPPFilter_PluginActions
+	 */
+	class WPPFilter_PluginActions {
 
-        /**
-         * Initialize plugin actions.
-         */
-        public function __construct() {
-            add_filter( 'views_plugins', array( $this, 'add_hidden_plugins_tab' ) );
-            add_filter( 'all_plugins', array( $this, 'filter_plugins_list' ) );
-            add_action( 'admin_notices', array( $this, 'display_admin_notices' ) );
-            add_filter( 'plugin_action_links', array( $this, 'add_hide_unhide_plugin_link' ), 10, 4 );
-            add_filter( 'bulk_actions-plugins', array( $this, 'register_bulk_actions' ) );
-            add_filter( 'handle_bulk_actions-plugins', array( $this, 'handle_bulk_actions' ), 10, 3 );
-            add_action( 'admin_init', array( $this, 'handle_individual_action' ) );
-        }
-        
-        /**
-         * Add the hidden plugins tab to the plugin status links.
-         *
-         * @param array $views The existing links.
-         * @return array The modified links.
-         */
-        public function add_hidden_plugins_tab( $views ) {
-            $plugins_to_hide      = get_option( 'wpf_plugins_to_hide', array() );
-            $hidden_plugins_count = count( $plugins_to_hide );
+		/**
+		 * Initialize plugin actions and filters.
+		 */
+		public function __construct() {
+			add_filter( 'views_plugins', array( $this, 'add_custom_plugin_views' ) );
+			add_filter( 'views_plugins-network', array( $this, 'add_custom_plugin_views' ) );
+			add_filter( 'all_plugins', array( $this, 'filter_plugins_list' ) );
+			add_action( 'admin_notices', array( $this, 'display_admin_notices' ) );
+			add_action( 'network_admin_notices', array( $this, 'display_admin_notices' ) );
+			add_filter( 'plugin_action_links', array( $this, 'filter_plugin_action_links' ), 20, 4 );
+			add_filter( 'network_admin_plugin_action_links', array( $this, 'filter_plugin_action_links' ), 20, 4 );
+			add_filter( 'bulk_actions-plugins', array( $this, 'register_bulk_actions' ) );
+			add_filter( 'bulk_actions-plugins-network', array( $this, 'register_bulk_actions' ) );
+			add_filter( 'handle_bulk_actions-plugins', array( $this, 'handle_bulk_actions' ), 10, 3 );
+			add_filter( 'handle_bulk_actions-plugins-network', array( $this, 'handle_bulk_actions' ), 10, 3 );
+			add_action( 'admin_init', array( $this, 'handle_individual_action' ) );
+			add_action( 'admin_init', array( $this, 'enforce_protected_plugin_locks' ), 1 );
+			add_filter( 'site_transient_update_plugins', array( $this, 'filter_update_plugins_transient' ) );
+		}
 
-            if ( ! empty( $plugins_to_hide ) ) {
-                $total_plugins_count = count( get_plugins() ) - $hidden_plugins_count;
-                
-                // phpcs:disable WordPress.Security.NonceVerification.Recommended
-                $is_plugins_page = isset( $_GET['plugin_status'] ) ? $_GET['plugin_status'] === 'all' : true;
-                
-                // phpcs:disable WordPress.Security.NonceVerification.Recommended
-                $views['all'] = sprintf(
-                    '<a href="%s" class="%s">%s <span class="count">(%d)</span></a>',
-                    esc_url( 'plugins.php' ),
-                    $is_plugins_page ? 'current' : '',
-                    esc_html__( 'Visible', 'wp-plugin-filter' ),
-                    $total_plugins_count
-                );
-            }            
-        
-            if ( $hidden_plugins_count > 0 ) {
-                $hidden_plugins_url = add_query_arg(
-                    array(
-                        'plugin_status' => 'hidden',
-                    ),
-                    'plugins.php'
-                );
-        
-                // phpcs:disable WordPress.Security.NonceVerification.Recommended
-                $current_class = ( isset( $_REQUEST['plugin_status'] ) && 
-                // phpcs:disable WordPress.Security.NonceVerification.Recommended
-                'hidden' === $_REQUEST['plugin_status'] ) ? ' class="current"' : ''; 
-        
-                $hidden_view = sprintf(
-                    '<a href="%s"%s>%s <span class="count">(%d)</span></a>',
-                    esc_url( $hidden_plugins_url ),
-                    $current_class,
-                    esc_html__( 'Hidden', 'wp-plugin-filter' ),
-                    $hidden_plugins_count
-                );
-        
-                $hidden_tab_position = get_option( 'wpf_hidden_tab_position', 'after_active' );
-        
-                if ( $hidden_tab_position === 'after_active' && isset( $views['active'] ) ) {
-                    $views = $this->insert_after_key( $views, 'active', array( 'hidden' => $hidden_view ) );
-                } else {
-                    $views['hidden'] = $hidden_view;
-                }
-            }
-        
-            $hide_unused_folders = (array) get_option( 'wpf_hide_unused_plugin_status', array() );
-            if ( ! empty( $hide_unused_folders ) ) {
-                foreach ( $hide_unused_folders as $folder ) {
-                    if ( isset( $views[ $folder ] ) ) {
-                        unset( $views[ $folder ] );
-                    }
-                }
-            }
-        
-            return $views;
-        }
+		/**
+		 * Get the current plugin_status query parameter safely.
+		 *
+		 * @return string
+		 */
+		private function get_current_plugin_status() {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			if ( isset( $_REQUEST['plugin_status'] ) ) {
+				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				return sanitize_key( wp_unslash( $_REQUEST['plugin_status'] ) );
+			}
+			return '';
+		}
 
-        /**
-         * Insert an element after a specific key in an associative array.
-         *
-         * @param array $array The original array.
-         * @param string $key The key to insert after.
-         * @param array $new_element The new element to insert.
-         * @return array The modified array.
-         */
-        private function insert_after_key( $array, $key, $new_element ) {
-            $new_array = array();
-            foreach ( $array as $k => $v ) {
-                $new_array[ $k ] = $v;
-                if ( $k === $key ) {
-                    $new_array = array_merge( $new_array, $new_element );
-                }
-            }
-            return $new_array;
-        }
+		/**
+		 * Count how many hidden plugins currently have updates available.
+		 *
+		 * @param array $hidden_plugins List of hidden plugin basenames.
+		 * @return int
+		 */
+		private function count_hidden_plugin_updates( $hidden_plugins ) {
+			if ( empty( $hidden_plugins ) ) {
+				return 0;
+			}
 
-        /**
-         * Filter the plugins displayed based on the 'Hidden' status.
-         *
-         * @param array $plugins The list of all plugins.
-         * @return array The filtered list of plugins.
-         */
-        public function filter_plugins_list($plugins) {
-            $plugins_to_hide = get_option('wpf_plugins_to_hide', array());
-        
-            // phpcs:disable WordPress.Security.NonceVerification.Recommended
-            if (isset($_REQUEST['plugin_status']) && 'hidden' === $_REQUEST['plugin_status']) {
-                // phpcs:enable WordPress.Security.NonceVerification.Recommended
-                // On the 'hidden' status page, show only the hidden plugins
-                $filtered_plugins = array();
-        
-                foreach ($plugins_to_hide as $plugin_file) {
-                    if (isset($plugins[$plugin_file])) {
-                        $filtered_plugins[$plugin_file] = $plugins[$plugin_file];
-                    }
-                }
-        
-                return $filtered_plugins;
-            } else {
-                global $pagenow;
-                if ( 'plugins.php' === $pagenow ) {
-                    foreach ($plugins_to_hide as $plugin_file) {
-                        if (isset($plugins[$plugin_file])) {
-                            unset($plugins[$plugin_file]);
-                        }
-                    }
-                }
-        
-                return $plugins;
-            }
-        }
+			$updates = get_site_transient( 'update_plugins' );
+			if ( ! is_object( $updates ) || empty( $updates->response ) || ! is_array( $updates->response ) ) {
+				return 0;
+			}
 
-        /**
-         * Handle individual hide/unhide actions.
-         */
-        public function handle_individual_action() {
-            if ( isset( $_GET['action'] ) && isset( $_GET['plugin'] ) ) {
-                if ( ! current_user_can( 'activate_plugins' ) ) {
-                    wp_die( esc_html__( 'You do not have sufficient permissions to perform this action.', 'wp-plugin-filter' ) );
-                }
-                $plugin = sanitize_text_field( wp_unslash( $_GET['plugin'] ) );
-                if ( 'hide' === $_GET['action'] ) {
-                    check_admin_referer( 'hide-plugin_' . $plugin );
-                    $this->hide_plugin( $plugin );
-                } elseif ( 'unhide' === $_GET['action'] ) {
-                    check_admin_referer( 'unhide-plugin_' . $plugin );
-                    $this->unhide_plugin( $plugin );
-                }
-            }
-        }
+			$count = 0;
+			foreach ( $hidden_plugins as $plugin_file ) {
+				if ( isset( $updates->response[ $plugin_file ] ) ) {
+					++$count;
+				}
+			}
 
-        /**
-         * Hide a plugin.
-         *
-         * @param string $plugin_file The plugin file path.
-         */
-        public function hide_plugin( $plugin_file ) {
-            if ( ! current_user_can( 'activate_plugins' ) ) {
-                wp_die( esc_html__( 'You do not have sufficient permissions to perform this action.', 'wp-plugin-filter' ) );
-            }
-            
-            // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-            if ( ! isset( $_GET['_wpnonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'hide-plugin_' . $plugin_file ) ) {
-                wp_die( esc_html__( 'Nonce verification failed', 'wp-plugin-filter' ) );
-            }
+			return $count;
+		}
 
-            $hidden_plugins = get_option( 'wpf_plugins_to_hide', array() );
+		/**
+		 * Add the Hidden tab, custom plugin group tabs, and hide unused status links.
+		 *
+		 * @param array $views The existing plugin status view links.
+		 * @return array
+		 */
+		public function add_custom_plugin_views( $views ) {
+			if ( WPPFilter_AdminSettings::is_bypass_active() ) {
+				return $views;
+			}
 
-            if ( ! in_array( $plugin_file, $hidden_plugins, true ) ) {
-                $hidden_plugins[] = $plugin_file;
-                update_option( 'wpf_plugins_to_hide', $hidden_plugins );
-            }
+			$plugins_url    = WPPFilter_AdminSettings::get_plugins_page_url();
+			$current_status = $this->get_current_plugin_status();
+			$all_installed  = get_plugins();
+			$should_hide    = WPPFilter_AdminSettings::should_hide_plugins_for_user();
+			$is_stealth     = WPPFilter_AdminSettings::is_stealth_mode_enabled() && WPPFilter_AdminSettings::is_user_restricted();
+			$hidden_plugins = $should_hide ? WPPFilter_AdminSettings::get_hidden_plugins() : array();
+			$hidden_count   = count( $hidden_plugins );
 
-            wp_safe_redirect( add_query_arg( 'bulk_hide_plugins', 1, admin_url( 'plugins.php?plugin_status=hidden' ) ) );
-            exit;
-        }
+			if ( $should_hide && $hidden_count > 0 ) {
+				$visible_count = max( 0, count( $all_installed ) - $hidden_count );
+				$is_all_view   = ( '' === $current_status || 'all' === $current_status );
 
-        /**
-         * Unhide a plugin.
-         *
-         * @param string $plugin_file The plugin file path.
-         */
-        public function unhide_plugin( $plugin_file ) {
-            if ( ! current_user_can( 'activate_plugins' ) ) {
-                wp_die( esc_html__( 'You do not have sufficient permissions to perform this action.', 'wp-plugin-filter' ) );
-            }
-            
-            // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-            if ( ! isset( $_GET['_wpnonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'unhide-plugin_' . $plugin_file ) ) {
-                wp_die( esc_html__( 'Nonce verification failed', 'wp-plugin-filter' ) );
-            }
+				$views['all'] = sprintf(
+					'<a href="%s"%s>%s <span class="count">(%d)</span></a>',
+					esc_url( $plugins_url ),
+					$is_all_view ? ' class="current" aria-current="page"' : '',
+					$is_stealth ? esc_html__( 'All', 'wp-plugin-filter' ) : esc_html__( 'Visible', 'wp-plugin-filter' ),
+					$visible_count
+				);
 
-            $hidden_plugins = get_option( 'wpf_plugins_to_hide', array() );
+				if ( ! $is_stealth ) {
+					$hidden_url    = add_query_arg( 'plugin_status', 'hidden', $plugins_url );
+					$current_attr  = ( 'hidden' === $current_status ) ? ' class="current" aria-current="page"' : '';
+					$updates_count = WPPFilter_AdminSettings::current_user_has_access()
+						? $this->count_hidden_plugin_updates( $hidden_plugins )
+						: 0;
 
-            if ( in_array( $plugin_file, $hidden_plugins, true ) ) {
-                $hidden_plugins = array_diff( $hidden_plugins, array( $plugin_file ) );
-                update_option( 'wpf_plugins_to_hide', $hidden_plugins );
-            }
+					$update_badge = '';
+					if ( $updates_count > 0 ) {
+						$update_badge = sprintf(
+							' <span class="wpf-hidden-update-badge" title="%s">%d</span>',
+							esc_attr(
+								sprintf(
+									/* translators: %d: number of hidden plugins with available updates. */
+									_n( '%d hidden plugin has an update available', '%d hidden plugins have updates available', $updates_count, 'wp-plugin-filter' ),
+									$updates_count
+								)
+							),
+							$updates_count
+						);
+					}
 
-            wp_safe_redirect( add_query_arg( 'bulk_unhidden_plugins', 1, admin_url( 'plugins.php' ) ) );
-            exit;
-        }
+					$hidden_view = sprintf(
+						'<a href="%s"%s>%s <span class="count">(%d)</span>%s</a>',
+						esc_url( $hidden_url ),
+						$current_attr,
+						esc_html__( 'Hidden', 'wp-plugin-filter' ),
+						$hidden_count,
+						$update_badge
+					);
 
-        /**
-         * Display admin notices for actions.
-         */
-        public function display_admin_notices() {
-            global $pagenow;
-            if ( 'plugins.php' !== $pagenow ) {
-                return;
-            }
+					$hidden_tab_position = WPPFilter_AdminSettings::get_option( 'wpf_hidden_tab_position', 'after_active' );
+					if ( 'after_active' === $hidden_tab_position && isset( $views['active'] ) ) {
+						$views = $this->insert_after_key( $views, 'active', array( 'hidden' => $hidden_view ) );
+					} else {
+						$views['hidden'] = $hidden_view;
+					}
+				}
+			}
 
-            // phpcs:disable WordPress.Security.NonceVerification.Recommended
-            if ( isset( $_GET['bulk_hide_plugins'] ) ) {
-                $count = intval( $_GET['bulk_hide_plugins'] );
-                printf(
-                    '<div class="updated notice is-dismissible"><p>%s</p></div>',
-                    esc_html( _n( 'Selected plugin has been hidden.', 'Selected plugins have been hidden.', $count, 'wp-plugin-filter' ) )
-                );
-            }
+			// Custom plugin groups / tabs.
+			$groups = WPPFilter_AdminSettings::get_plugin_groups();
+			if ( ! empty( $groups ) ) {
+				$installed_keys = array_keys( $all_installed );
+				foreach ( $groups as $group ) {
+					if ( empty( $group['slug'] ) || empty( $group['name'] ) ) {
+						continue;
+					}
 
-            if ( isset( $_GET['bulk_unhidden_plugins'] ) ) {
-                $count = intval( $_GET['bulk_unhidden_plugins'] );
-                printf(
-                    '<div class="updated notice is-dismissible"><p>%s</p></div>',
-                    esc_html( _n( 'Selected plugin has been unhidden.', 'Selected plugins have been unhidden.', $count, 'wp-plugin-filter' ) )
-                );
-            }
-            // phpcs:enable WordPress.Security.NonceVerification.Recommended
-        }
+					$group_plugins = isset( $group['plugins'] ) && is_array( $group['plugins'] )
+						? array_intersect( $group['plugins'], $installed_keys )
+						: array();
 
-        /**
-         * Add the hide/unhide plugin link to each plugin row.
-         *
-         * @param array  $actions The existing actions.
-         * @param string $plugin_file The plugin file path.
-         * @param array  $plugin_data The plugin data.
-         * @param string $context The context.
-         * @return array The modified actions.
-         */
-        public function add_hide_unhide_plugin_link( $actions, $plugin_file, $plugin_data, $context ) {            
-            $plugins_to_hide = get_option( 'wpf_plugins_to_hide', array() );
-            // phpcs:disable WordPress.Security.NonceVerification.Recommended
-            if ( isset( $_REQUEST['plugin_status'] ) && 'hidden' === $_REQUEST['plugin_status'] ) {
-                // phpcs:enable WordPress.Security.NonceVerification.Recommended
-                $unhide_link = sprintf(
-                    '<a href="%s" class="unhide-plugin">%s</a>',
-                    wp_nonce_url(
-                        add_query_arg(
-                            array(
-                                'action' => 'unhide',
-                                'plugin' => $plugin_file,
-                            ),
-                            'plugins.php?plugin_status=hidden'
-                        ),
-                        'unhide-plugin_' . $plugin_file
-                    ),
-                    esc_html__( 'Unhide', 'wp-plugin-filter' )
-                );
-                $actions['unhide'] = $unhide_link;
-            } else {
-                if ( ! in_array( $plugin_file, $plugins_to_hide, true ) ) {
-                    $hide_link = sprintf(
-                        '<a href="%s" class="hide-plugin">%s</a>',
-                        wp_nonce_url(
-                            add_query_arg(
-                                array(
-                                    'action' => 'hide',
-                                    'plugin' => $plugin_file,
-                                ),
-                                'plugins.php'
-                            ),
-                            'hide-plugin_' . $plugin_file
-                        ),
-                        esc_html__( 'Hide', 'wp-plugin-filter' )
-                    );
-                    $actions['hide'] = $hide_link;
-                }
-            }
+					if ( $is_stealth && ! empty( $hidden_plugins ) ) {
+						$group_plugins = array_diff( $group_plugins, $hidden_plugins );
+					}
 
-            return $actions;
-        }
+					$group_status_key = 'wpf_group_' . $group['slug'];
+					$group_url        = add_query_arg( 'plugin_status', $group_status_key, $plugins_url );
+					$group_current    = ( $group_status_key === $current_status ) ? ' class="current" aria-current="page"' : '';
 
-        /**
-         * Register bulk actions.
-         *
-         * @param array $bulk_actions The existing bulk actions.
-         * @return array The modified bulk actions.
-         */
-        public function register_bulk_actions( $bulk_actions ) {
-            // phpcs:disable WordPress.Security.NonceVerification.Recommended
-            if ( isset( $_REQUEST['plugin_status'] ) && 'hidden' === $_REQUEST['plugin_status'] ) { 
-                // phpcs:enable WordPress.Security.NonceVerification.Recommended
-                $bulk_actions['unhide-selected'] = esc_html__( 'Unhide', 'wp-plugin-filter' );
-            } else {
-                $bulk_actions['hide-selected'] = esc_html__( 'Hide', 'wp-plugin-filter' );
-            }
-            return $bulk_actions;
-        }
+					$views[ $group_status_key ] = sprintf(
+						'<a href="%s"%s>%s <span class="count">(%d)</span></a>',
+						esc_url( $group_url ),
+						$group_current,
+						esc_html( $group['name'] ),
+						count( $group_plugins )
+					);
+				}
+			}
 
-        /**
-         * Handle bulk actions.
-         *
-         * @param string $redirect_to The redirect URL.
-         * @param string $doaction The action being performed.
-         * @param array  $plugin_ids The selected plugin IDs.
-         * @return string The modified redirect URL.
-         */
-        public function handle_bulk_actions( $redirect_to, $doaction, $plugin_ids ) {
-            ob_start();
+			// Hide selected unused default status groups.
+			$hide_unused_folders = (array) WPPFilter_AdminSettings::get_option( 'wpf_hide_unused_plugin_status', array() );
+			if ( ! empty( $hide_unused_folders ) ) {
+				foreach ( $hide_unused_folders as $folder ) {
+					if ( isset( $views[ $folder ] ) ) {
+						unset( $views[ $folder ] );
+					}
+				}
+			}
 
-            if ( ! current_user_can( 'activate_plugins' ) ) {
-                return $redirect_to;
-            }
+			return $views;
+		}
 
-            if ( 'hide-selected' === $doaction ) {
-                $hidden_plugins = get_option( 'wpf_plugins_to_hide', array() );
+		/**
+		 * Insert an element after a specific key in an associative array.
+		 *
+		 * @param array  $items       The original array.
+		 * @param string $key         The key to insert after.
+		 * @param array  $new_element The new element to insert.
+		 * @return array
+		 */
+		private function insert_after_key( $items, $key, $new_element ) {
+			$new_array = array();
+			foreach ( $items as $k => $v ) {
+				$new_array[ $k ] = $v;
+				if ( $k === $key ) {
+					$new_array = array_merge( $new_array, $new_element );
+				}
+			}
+			return $new_array;
+		}
 
-                if ( ! is_array( $hidden_plugins ) ) {
-                    $hidden_plugins = array();
-                }
+		/**
+		 * Filter the plugins displayed on plugins.php based on hidden status or custom group.
+		 *
+		 * @param array $plugins The list of all plugins.
+		 * @return array
+		 */
+		public function filter_plugins_list( $plugins ) {
+			global $pagenow;
 
-                $hidden_plugins = array_unique( array_merge( $hidden_plugins, $plugin_ids ) );
+			if ( 'plugins.php' !== $pagenow || WPPFilter_AdminSettings::is_bypass_active() ) {
+				return $plugins;
+			}
 
-                update_option( 'wpf_plugins_to_hide', $hidden_plugins );
+			$current_status = $this->get_current_plugin_status();
+			$should_hide    = WPPFilter_AdminSettings::should_hide_plugins_for_user();
+			$is_stealth     = WPPFilter_AdminSettings::is_stealth_mode_enabled() && WPPFilter_AdminSettings::is_user_restricted();
+			$hidden_plugins = $should_hide ? WPPFilter_AdminSettings::get_hidden_plugins() : array();
 
-                $redirect_to = add_query_arg( 'bulk_hide_plugins', count( $plugin_ids ), 'plugins.php?plugin_status=hidden' );
-            } elseif ( 'unhide-selected' === $doaction ) {
-                $hidden_plugins = get_option( 'wpf_plugins_to_hide', array() );
+			// Handle custom plugin group view.
+			if ( 0 === strpos( $current_status, 'wpf_group_' ) ) {
+				$target_slug = substr( $current_status, strlen( 'wpf_group_' ) );
+				$groups      = WPPFilter_AdminSettings::get_plugin_groups();
 
-                if ( ! is_array( $hidden_plugins ) ) {
-                    $hidden_plugins = array();
-                }
+				foreach ( $groups as $group ) {
+					if ( isset( $group['slug'] ) && $group['slug'] === $target_slug ) {
+						$group_plugins = isset( $group['plugins'] ) && is_array( $group['plugins'] ) ? $group['plugins'] : array();
+						$filtered      = array();
 
-                $hidden_plugins = array_diff( $hidden_plugins, $plugin_ids );
+						foreach ( $group_plugins as $plugin_file ) {
+							if ( $is_stealth && in_array( $plugin_file, $hidden_plugins, true ) ) {
+								continue;
+							}
+							if ( isset( $plugins[ $plugin_file ] ) ) {
+								$filtered[ $plugin_file ] = $plugins[ $plugin_file ];
+							}
+						}
 
-                update_option( 'wpf_plugins_to_hide', $hidden_plugins );
+						return $filtered;
+					}
+				}
+			}
 
-                $redirect_to = add_query_arg( 'bulk_unhidden_plugins', count( $plugin_ids ), 'plugins.php' );
-            }
+			// Handle Hidden tab view (blocked for restricted users in Stealth Mode).
+			if ( 'hidden' === $current_status && $should_hide && ! $is_stealth ) {
+				$filtered_plugins = array();
+				foreach ( $hidden_plugins as $plugin_file ) {
+					if ( isset( $plugins[ $plugin_file ] ) ) {
+						$filtered_plugins[ $plugin_file ] = $plugins[ $plugin_file ];
+					}
+				}
+				return $filtered_plugins;
+			}
 
-            ob_end_clean();
+			// Default views: remove hidden plugins when hiding applies to this user.
+			if ( $should_hide && ! empty( $hidden_plugins ) ) {
+				foreach ( $hidden_plugins as $plugin_file ) {
+					if ( isset( $plugins[ $plugin_file ] ) ) {
+						unset( $plugins[ $plugin_file ] );
+					}
+				}
+			}
 
-            return $redirect_to;
-        }
+			return $plugins;
+		}
 
-    }
+		/**
+		 * Handle individual hide/unhide row actions.
+		 */
+		public function handle_individual_action() {
+			global $pagenow;
+
+			if ( 'plugins.php' !== $pagenow ) {
+				return;
+			}
+
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			if ( ! isset( $_GET['action'] ) || ! isset( $_GET['plugin'] ) ) {
+				return;
+			}
+
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$action = sanitize_key( wp_unslash( $_GET['action'] ) );
+			if ( 'hide' !== $action && 'unhide' !== $action ) {
+				return;
+			}
+
+			if ( ! WPPFilter_AdminSettings::current_user_has_access() ) {
+				wp_die( esc_html__( 'You do not have sufficient permissions to perform this action.', 'wp-plugin-filter' ), 403 );
+			}
+
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$plugin = sanitize_text_field( wp_unslash( $_GET['plugin'] ) );
+
+			if ( 'hide' === $action ) {
+				check_admin_referer( 'hide-plugin_' . $plugin );
+				$this->hide_plugin( $plugin );
+			} elseif ( 'unhide' === $action ) {
+				check_admin_referer( 'unhide-plugin_' . $plugin );
+				$this->unhide_plugin( $plugin );
+			}
+		}
+
+		/**
+		 * Hide a single plugin.
+		 *
+		 * @param string $plugin_file The plugin basename.
+		 */
+		public function hide_plugin( $plugin_file ) {
+			if ( ! WPPFilter_AdminSettings::current_user_has_access() ) {
+				wp_die( esc_html__( 'You do not have sufficient permissions to perform this action.', 'wp-plugin-filter' ), 403 );
+			}
+
+			if ( ! function_exists( 'get_plugins' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/plugin.php';
+			}
+
+			$installed = array_keys( get_plugins() );
+			if ( in_array( $plugin_file, $installed, true ) ) {
+				$hidden_plugins = WPPFilter_AdminSettings::get_option( 'wpf_plugins_to_hide', array() );
+				if ( ! is_array( $hidden_plugins ) ) {
+					$hidden_plugins = array();
+				}
+
+				if ( ! in_array( $plugin_file, $hidden_plugins, true ) ) {
+					$hidden_plugins[] = $plugin_file;
+					WPPFilter_AdminSettings::update_option( 'wpf_plugins_to_hide', array_values( $hidden_plugins ) );
+				}
+			}
+
+			$redirect = add_query_arg(
+				array(
+					'plugin_status'     => 'hidden',
+					'bulk_hide_plugins' => 1,
+				),
+				WPPFilter_AdminSettings::get_plugins_page_url()
+			);
+
+			wp_safe_redirect( $redirect );
+			exit;
+		}
+
+		/**
+		 * Unhide a single plugin.
+		 *
+		 * @param string $plugin_file The plugin basename.
+		 */
+		public function unhide_plugin( $plugin_file ) {
+			if ( ! WPPFilter_AdminSettings::current_user_has_access() ) {
+				wp_die( esc_html__( 'You do not have sufficient permissions to perform this action.', 'wp-plugin-filter' ), 403 );
+			}
+
+			$hidden_plugins = WPPFilter_AdminSettings::get_option( 'wpf_plugins_to_hide', array() );
+			if ( ! is_array( $hidden_plugins ) ) {
+				$hidden_plugins = array();
+			}
+
+			if ( in_array( $plugin_file, $hidden_plugins, true ) ) {
+				$hidden_plugins = array_values( array_diff( $hidden_plugins, array( $plugin_file ) ) );
+				WPPFilter_AdminSettings::update_option( 'wpf_plugins_to_hide', $hidden_plugins );
+			}
+
+			$redirect = add_query_arg(
+				'bulk_unhidden_plugins',
+				1,
+				WPPFilter_AdminSettings::get_plugins_page_url()
+			);
+
+			wp_safe_redirect( $redirect );
+			exit;
+		}
+
+		/**
+		 * Block deactivation, deletion, and plugin editing of protected plugins for restricted users.
+		 */
+		public function enforce_protected_plugin_locks() {
+			global $pagenow;
+
+			if ( WPPFilter_AdminSettings::is_bypass_active() || ! WPPFilter_AdminSettings::is_lock_protected_enabled() ) {
+				return;
+			}
+
+			if ( ! WPPFilter_AdminSettings::is_user_restricted() ) {
+				return;
+			}
+
+			$protected = WPPFilter_AdminSettings::get_protected_plugins();
+			if ( empty( $protected ) ) {
+				return;
+			}
+
+			// Block plugin file editor for protected plugins.
+			if ( 'plugin-editor.php' === $pagenow ) {
+				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				$requested_plugin = isset( $_REQUEST['plugin'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['plugin'] ) ) : '';
+				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				$requested_file = isset( $_REQUEST['file'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['file'] ) ) : '';
+
+				foreach ( $protected as $protected_plugin ) {
+					$plugin_dir = dirname( $protected_plugin );
+					$matches    = ( $requested_plugin === $protected_plugin )
+						|| ( $requested_file === $protected_plugin )
+						|| ( '.' !== $plugin_dir && '' !== $requested_file && 0 === strpos( $requested_file, $plugin_dir . '/' ) );
+
+					if ( $matches ) {
+						wp_die(
+							esc_html__( 'This plugin is protected and cannot be edited.', 'wp-plugin-filter' ),
+							esc_html__( 'Plugin Protected', 'wp-plugin-filter' ),
+							array( 'response' => 403 )
+						);
+					}
+				}
+				return;
+			}
+
+			if ( 'plugins.php' !== $pagenow ) {
+				return;
+			}
+
+			// Determine requested action from GET or POST (single or bulk).
+			$actions_to_check = array();
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			if ( isset( $_REQUEST['action'] ) && '-1' !== $_REQUEST['action'] ) {
+				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				$actions_to_check[] = sanitize_key( wp_unslash( $_REQUEST['action'] ) );
+			}
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			if ( isset( $_REQUEST['action2'] ) && '-1' !== $_REQUEST['action2'] ) {
+				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				$actions_to_check[] = sanitize_key( wp_unslash( $_REQUEST['action2'] ) );
+			}
+
+			$blocked_actions = array( 'deactivate', 'deactivate-selected', 'delete-selected' );
+			if ( empty( array_intersect( $actions_to_check, $blocked_actions ) ) ) {
+				return;
+			}
+
+			$target_plugins = array();
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			if ( isset( $_REQUEST['plugin'] ) ) {
+				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				$target_plugins[] = sanitize_text_field( wp_unslash( $_REQUEST['plugin'] ) );
+			}
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			if ( isset( $_REQUEST['checked'] ) && is_array( $_REQUEST['checked'] ) ) {
+				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				$target_plugins = array_merge( $target_plugins, array_map( 'sanitize_text_field', wp_unslash( $_REQUEST['checked'] ) ) );
+			}
+
+			$overlap = array_intersect( $target_plugins, $protected );
+			if ( ! empty( $overlap ) ) {
+				wp_die(
+					esc_html__( 'One or more selected plugins are protected and cannot be deactivated or deleted.', 'wp-plugin-filter' ),
+					esc_html__( 'Plugin Protected', 'wp-plugin-filter' ),
+					array( 'response' => 403 )
+				);
+			}
+		}
+
+		/**
+		 * Visually filter update badges for hidden plugins for restricted users only.
+		 * Does not disable real WordPress update checks or background auto-updates.
+		 *
+		 * @param mixed $transient The update_plugins site transient value.
+		 * @return mixed
+		 */
+		public function filter_update_plugins_transient( $transient ) {
+			if ( ! is_admin() || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
+				return $transient;
+			}
+
+			if ( ! is_object( $transient ) || empty( $transient->response ) || ! is_array( $transient->response ) ) {
+				return $transient;
+			}
+
+			if ( ! WPPFilter_AdminSettings::is_hide_update_badges_enabled() ) {
+				return $transient;
+			}
+
+			if ( ! WPPFilter_AdminSettings::is_user_restricted() ) {
+				return $transient;
+			}
+
+			$hidden_plugins = WPPFilter_AdminSettings::get_hidden_plugins();
+			if ( empty( $hidden_plugins ) ) {
+				return $transient;
+			}
+
+			$filtered = clone $transient;
+			foreach ( $hidden_plugins as $plugin_file ) {
+				if ( isset( $filtered->response[ $plugin_file ] ) ) {
+					unset( $filtered->response[ $plugin_file ] );
+				}
+			}
+
+			return $filtered;
+		}
+
+		/**
+		 * Display admin notices for hide/unhide actions and emergency bypass mode.
+		 */
+		public function display_admin_notices() {
+			global $pagenow;
+
+			// Show bypass warning on plugins.php and the plugin settings page for authorized users.
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$is_settings_page = isset( $_GET['page'] ) && 'wp-plugin-filter' === sanitize_key( wp_unslash( $_GET['page'] ) );
+			if ( WPPFilter_AdminSettings::is_bypass_active() && ( 'plugins.php' === $pagenow || $is_settings_page ) && WPPFilter_AdminSettings::current_user_has_access() ) {
+				printf(
+					'<div class="notice notice-warning"><p>%s</p></div>',
+					esc_html__( 'WP Plugin Filter emergency bypass is active (WPPF_DISABLE_HIDE is true in wp-config.php). All hiding, stealth, and lock rules are temporarily suspended.', 'wp-plugin-filter' )
+				);
+			}
+
+			if ( 'plugins.php' !== $pagenow ) {
+				return;
+			}
+
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			if ( isset( $_GET['bulk_hide_plugins'] ) ) {
+				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				$count = absint( $_GET['bulk_hide_plugins'] );
+				printf(
+					'<div class="updated notice is-dismissible"><p>%s</p></div>',
+					esc_html( _n( 'Selected plugin has been hidden.', 'Selected plugins have been hidden.', $count, 'wp-plugin-filter' ) )
+				);
+			}
+
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			if ( isset( $_GET['bulk_unhidden_plugins'] ) ) {
+				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				$count = absint( $_GET['bulk_unhidden_plugins'] );
+				printf(
+					'<div class="updated notice is-dismissible"><p>%s</p></div>',
+					esc_html( _n( 'Selected plugin has been unhidden.', 'Selected plugins have been unhidden.', $count, 'wp-plugin-filter' ) )
+				);
+			}
+		}
+
+		/**
+		 * Add Hide/Unhide row links and strip Deactivate/Delete/Edit links for locked plugins.
+		 *
+		 * @param array  $actions     Existing row actions.
+		 * @param string $plugin_file The plugin basename.
+		 * @param array  $plugin_data Plugin header data.
+		 * @param string $context     Current plugin list context.
+		 * @return array
+		 */
+		public function filter_plugin_action_links( $actions, $plugin_file, $plugin_data, $context ) {
+			unset( $plugin_data, $context );
+
+			// Strip dangerous row actions for protected plugins for restricted users.
+			$protected = WPPFilter_AdminSettings::get_protected_plugins();
+			if ( in_array( $plugin_file, $protected, true ) ) {
+				unset( $actions['deactivate'], $actions['delete'], $actions['edit'] );
+			}
+
+			// Only show Hide/Unhide links to users with access (and not restricted under Stealth Mode).
+			if ( ! WPPFilter_AdminSettings::current_user_has_access() ) {
+				return $actions;
+			}
+
+			if ( WPPFilter_AdminSettings::is_stealth_mode_enabled() && WPPFilter_AdminSettings::is_user_restricted() ) {
+				return $actions;
+			}
+
+			$plugins_url    = WPPFilter_AdminSettings::get_plugins_page_url();
+			$current_status = $this->get_current_plugin_status();
+			$hidden_plugins = WPPFilter_AdminSettings::get_hidden_plugins();
+
+			if ( 'hidden' === $current_status ) {
+				$unhide_url = wp_nonce_url(
+					add_query_arg(
+						array(
+							'plugin_status' => 'hidden',
+							'action'        => 'unhide',
+							'plugin'        => $plugin_file,
+						),
+						$plugins_url
+					),
+					'unhide-plugin_' . $plugin_file
+				);
+
+				$actions['unhide'] = sprintf(
+					'<a href="%s" class="unhide-plugin">%s</a>',
+					esc_url( $unhide_url ),
+					esc_html__( 'Unhide', 'wp-plugin-filter' )
+				);
+			} elseif ( ! in_array( $plugin_file, $hidden_plugins, true ) ) {
+				$hide_url = wp_nonce_url(
+					add_query_arg(
+						array(
+							'action' => 'hide',
+							'plugin' => $plugin_file,
+						),
+						$plugins_url
+					),
+					'hide-plugin_' . $plugin_file
+				);
+
+				$actions['hide'] = sprintf(
+					'<a href="%s" class="hide-plugin">%s</a>',
+					esc_url( $hide_url ),
+					esc_html__( 'Hide', 'wp-plugin-filter' )
+				);
+			}
+
+			return $actions;
+		}
+
+		/**
+		 * Register Hide/Unhide bulk actions for authorized users.
+		 *
+		 * @param array $bulk_actions Existing bulk actions.
+		 * @return array
+		 */
+		public function register_bulk_actions( $bulk_actions ) {
+			if ( ! WPPFilter_AdminSettings::current_user_has_access() ) {
+				return $bulk_actions;
+			}
+
+			if ( WPPFilter_AdminSettings::is_stealth_mode_enabled() && WPPFilter_AdminSettings::is_user_restricted() ) {
+				return $bulk_actions;
+			}
+
+			if ( 'hidden' === $this->get_current_plugin_status() ) {
+				$bulk_actions['unhide-selected'] = esc_html__( 'Unhide', 'wp-plugin-filter' );
+			} else {
+				$bulk_actions['hide-selected'] = esc_html__( 'Hide', 'wp-plugin-filter' );
+			}
+
+			return $bulk_actions;
+		}
+
+		/**
+		 * Handle Hide/Unhide bulk actions.
+		 *
+		 * @param string $redirect_to The redirect URL.
+		 * @param string $doaction    The action being performed.
+		 * @param array  $plugin_ids  The selected plugin basenames.
+		 * @return string
+		 */
+		public function handle_bulk_actions( $redirect_to, $doaction, $plugin_ids ) {
+			if ( 'hide-selected' !== $doaction && 'unhide-selected' !== $doaction ) {
+				return $redirect_to;
+			}
+
+			if ( ! WPPFilter_AdminSettings::current_user_has_access() ) {
+				return $redirect_to;
+			}
+
+			if ( ! function_exists( 'get_plugins' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/plugin.php';
+			}
+
+			$installed       = array_keys( get_plugins() );
+			$valid_selection = array_values( array_intersect( (array) $plugin_ids, $installed ) );
+			$plugins_url     = WPPFilter_AdminSettings::get_plugins_page_url();
+
+			$hidden_plugins = WPPFilter_AdminSettings::get_option( 'wpf_plugins_to_hide', array() );
+			if ( ! is_array( $hidden_plugins ) ) {
+				$hidden_plugins = array();
+			}
+
+			if ( 'hide-selected' === $doaction ) {
+				$hidden_plugins = array_values( array_unique( array_merge( $hidden_plugins, $valid_selection ) ) );
+				WPPFilter_AdminSettings::update_option( 'wpf_plugins_to_hide', $hidden_plugins );
+
+				return add_query_arg(
+					array(
+						'plugin_status'     => 'hidden',
+						'bulk_hide_plugins' => count( $valid_selection ),
+					),
+					$plugins_url
+				);
+			}
+
+			if ( 'unhide-selected' === $doaction ) {
+				$hidden_plugins = array_values( array_diff( $hidden_plugins, $valid_selection ) );
+				WPPFilter_AdminSettings::update_option( 'wpf_plugins_to_hide', $hidden_plugins );
+
+				return add_query_arg(
+					'bulk_unhidden_plugins',
+					count( $valid_selection ),
+					$plugins_url
+				);
+			}
+
+			return $redirect_to;
+		}
+	}
 }

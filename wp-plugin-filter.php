@@ -1,38 +1,102 @@
 <?php
 /**
  * Plugin Name: WP Plugin Filter
- * Description: This plugin allows you to hide selected plugins from the plugins list.
- * Version: 1.3.1
+ * Plugin URI: https://mike.co.ke/wordpress-category/wp-plugin-filter/
+ * Description: Hide selected plugins from the plugins list, organize plugins into custom tabs, and harden agency/client handoffs with role-based visibility, stealth mode, and plugin locking.
+ * Version: 1.4.0
+ * Requires at least: 6.3
+ * Requires PHP: 7.4
  * Author: Mike Kipruto
  * Author URI: https://mike.co.ke/
  * Text Domain: wp-plugin-filter
- * License: GPL2
- * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Domain Path: /languages/
+ * License: GPLv2 or later
+ * License URI: https://www.gnu.org/licenses/gpl-2.0.html
+ *
+ * @package WPPluginFilter
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
-    exit; // Exit if accessed directly.
+	exit; // Exit if accessed directly.
 }
 
+define( 'WPPFILTER_VERSION', '1.4.0' );
+define( 'WPPFILTER_PLUGIN_FILE', __FILE__ );
+define( 'WPPFILTER_PLUGIN_BASENAME', plugin_basename( __FILE__ ) );
+define( 'WPPFILTER_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
+define( 'WPPFILTER_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
+
 // Include necessary files.
-require_once plugin_dir_path( __FILE__ ) . 'includes/class-wppfilter-adminsettings.php';
-require_once plugin_dir_path( __FILE__ ) . 'includes/class-wppfilter-settingspage.php';
-require_once plugin_dir_path( __FILE__ ) . 'includes/class-wppfilter-pluginactions.php';
+require_once WPPFILTER_PLUGIN_DIR . 'includes/class-wppfilter-adminsettings.php';
+require_once WPPFILTER_PLUGIN_DIR . 'includes/class-wppfilter-settingspage.php';
+require_once WPPFILTER_PLUGIN_DIR . 'includes/class-wppfilter-pluginactions.php';
+
+if ( defined( 'WP_CLI' ) && WP_CLI ) {
+	require_once WPPFILTER_PLUGIN_DIR . 'includes/class-wppfilter-cli.php';
+}
 
 // Initialize the plugin.
 new WPPFilter_AdminSettings();
 
 /**
- * Enqueue scripts and styles.
+ * Enqueue scripts and styles for the plugin settings page.
+ *
+ * @param string $hook_suffix The current admin page hook suffix.
  */
-function wppfilter_enqueue_scripts($hook_suffix) {
-    // Check if we are on the plugin settings page
-    if ( 'toplevel_page_wp-plugin-filter' !== $hook_suffix ) {
-        return;
-    }
+function wppfilter_enqueue_scripts( $hook_suffix ) {
+	$allowed_hooks = array(
+		'toplevel_page_wp-plugin-filter',
+		'plugins_page_wp-plugin-filter',
+	);
 
-    wp_enqueue_style( 'wppfilter-style', plugin_dir_url( __FILE__ ) . 'assets/css/style.css', array(), '1.3.1' );
-    wp_enqueue_script( 'wppfilter-script', plugin_dir_url( __FILE__ ) . 'assets/js/script.js', array(), '1.3.1', true );
+	if ( in_array( $hook_suffix, $allowed_hooks, true ) ) {
+		wp_enqueue_style(
+			'wppfilter-style',
+			WPPFILTER_PLUGIN_URL . 'assets/css/style.css',
+			array(),
+			WPPFILTER_VERSION
+		);
+
+		wp_enqueue_script(
+			'wppfilter-script',
+			WPPFILTER_PLUGIN_URL . 'assets/js/script.js',
+			array(),
+			WPPFILTER_VERSION,
+			true
+		);
+
+		wp_localize_script(
+			'wppfilter-script',
+			'wppfilterL10n',
+			array(
+				'confirmResetTitle'    => __( 'Reset Hidden Plugins?', 'wp-plugin-filter' ),
+				'confirmResetMessage'  => __( 'This will uncheck all currently hidden plugins. Click Save Settings afterward to apply the change.', 'wp-plugin-filter' ),
+				'confirmResetAction'   => __( 'Reset Hidden', 'wp-plugin-filter' ),
+				'confirmDeleteGroup'   => __( 'Remove this custom plugin group?', 'wp-plugin-filter' ),
+				'confirmDeleteMessage' => __( 'The plugins in this group will not be deactivated or deleted—only the custom tab will be removed.', 'wp-plugin-filter' ),
+				'confirmDeleteAction'  => __( 'Remove Group', 'wp-plugin-filter' ),
+				'cancel'               => __( 'Cancel', 'wp-plugin-filter' ),
+				'inactiveSelected'     => __( 'All inactive plugins have been selected. Click Save Settings to apply.', 'wp-plugin-filter' ),
+				'noInactiveFound'      => __( 'No inactive plugins found.', 'wp-plugin-filter' ),
+				'hiddenReset'          => __( 'All hidden plugins have been unchecked. Click Save Settings to apply.', 'wp-plugin-filter' ),
+				'groupAdded'           => __( 'Custom group added. Select its plugins and click Save Settings.', 'wp-plugin-filter' ),
+				'groupRemoved'         => __( 'Custom group removed. Click Save Settings to apply.', 'wp-plugin-filter' ),
+				'groupNameRequired'    => __( 'Please enter a group name first.', 'wp-plugin-filter' ),
+				'groupExists'          => __( 'A group with that name already exists.', 'wp-plugin-filter' ),
+				'noPluginsMatch'       => __( 'No plugins match the current search or filter.', 'wp-plugin-filter' ),
+				'removeGroupLabel'     => __( 'Remove', 'wp-plugin-filter' ),
+			)
+		);
+		return;
+	}
+
+	if ( 'plugins.php' === $hook_suffix ) {
+		wp_register_style( 'wppfilter-plugins-list', false, array(), WPPFILTER_VERSION );
+		wp_enqueue_style( 'wppfilter-plugins-list' );
+		wp_add_inline_style(
+			'wppfilter-plugins-list',
+			'.wpf-hidden-update-badge{display:inline-block;margin-left:4px;padding:0 6px;border-radius:10px;background:#d63638;color:#fff;font-size:11px;line-height:17px;font-weight:600;vertical-align:text-bottom;}'
+		);
+	}
 }
 add_action( 'admin_enqueue_scripts', 'wppfilter_enqueue_scripts' );

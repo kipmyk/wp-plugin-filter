@@ -2,237 +2,1061 @@
 /**
  * Class WPPFilter_AdminSettings
  *
- * Handles the admin settings for the plugin.
+ * Handles admin settings, role/user visibility rules, stealth mode,
+ * multisite network settings, and option sanitization.
  *
  * @package WPPluginFilter
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
-    exit; // Exit if accessed directly.
+	exit; // Exit if accessed directly.
 }
 
 if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
-    /**
-     * Class WPPFilter_AdminSettings
-     */
-    class WPPFilter_AdminSettings {
+	/**
+	 * Class WPPFilter_AdminSettings
+	 */
+	class WPPFilter_AdminSettings {
 
-        /**
-         * Initialize the plugin.
-         */
-        public function __construct() {
-            add_action( 'admin_menu', array( $this, 'add_settings_page' ) );
-            add_action( 'admin_init', array( $this, 'register_settings' ) );
+		/**
+		 * Reserved WordPress plugin status slugs that custom groups cannot reuse.
+		 *
+		 * @var array
+		 */
+		const RESERVED_GROUP_SLUGS = array(
+			'all',
+			'active',
+			'inactive',
+			'recently_activated',
+			'upgrade',
+			'mustuse',
+			'dropins',
+			'auto-update-enabled',
+			'auto-update-disabled',
+			'hidden',
+			'search',
+			'paused',
+		);
 
-            new WPPFilter_PluginActions();
+		/**
+		 * Initialize the plugin settings and hooks.
+		 */
+		public function __construct() {
+			add_action( 'admin_menu', array( $this, 'add_settings_page' ) );
+			add_action( 'network_admin_menu', array( $this, 'add_network_settings_page' ) );
+			add_action( 'admin_init', array( $this, 'register_settings' ) );
+			add_action( 'network_admin_edit_wpf_save_network_settings', array( $this, 'handle_network_settings_save' ) );
+			add_filter( 'option_page_capability_wpf_custom_plugin_filter_group', array( $this, 'filter_option_page_capability' ) );
 
-            add_filter(
-                is_multisite()
-                    ? 'network_admin_plugin_action_links_wp-plugin-filter/wp-plugin-filter.php'
-                    : 'plugin_action_links_wp-plugin-filter/wp-plugin-filter.php',
-                array( $this, 'plugin_action_links' )
-            );
-        }
+			new WPPFilter_PluginActions();
 
-        /**
-         * Check if the current user has access to manage plugin filters.
-         *
-         * @return bool True if the user has access, false otherwise.
-         */
-        public static function current_user_has_access() {
-            if ( ! is_user_logged_in() ) {
-                return false;
-            }
+			add_filter(
+				'plugin_action_links_' . WPPFILTER_PLUGIN_BASENAME,
+				array( $this, 'plugin_action_links' )
+			);
 
-            // Users with manage_options capability (Administrators) always have access.
-            if ( current_user_can( 'manage_options' ) ) {
-                return true;
-            }
+			if ( is_multisite() ) {
+				add_filter(
+					'network_admin_plugin_action_links_' . WPPFILTER_PLUGIN_BASENAME,
+					array( $this, 'plugin_action_links' )
+				);
+			}
+		}
 
-            $allowed_roles = get_option( 'wpf_allowed_roles', array() );
-            if ( ! is_array( $allowed_roles ) ) {
-                $allowed_roles = array();
-            }
+		/**
+		 * Check whether the emergency bypass constant is active.
+		 *
+		 * @return bool True if WPPF_DISABLE_HIDE is defined and truthy.
+		 */
+		public static function is_bypass_active() {
+			return defined( 'WPPF_DISABLE_HIDE' ) && WPPF_DISABLE_HIDE;
+		}
 
-            // If no roles are configured, default access to users who can manage plugins.
-            if ( empty( $allowed_roles ) ) {
-                return current_user_can( 'activate_plugins' );
-            }
+		/**
+		 * Check whether we are currently operating in Multisite Network Admin context.
+		 *
+		 * @return bool
+		 */
+		public static function is_network_mode() {
+			return is_multisite() && is_network_admin();
+		}
 
-            $user = wp_get_current_user();
-            foreach ( (array) $user->roles as $role ) {
-                if ( in_array( $role, $allowed_roles, true ) ) {
-                    return true;
-                }
-            }
+		/**
+		 * Read a plugin option from network or site storage depending on context.
+		 *
+		 * @param string $name          Option name.
+		 * @param mixed  $default_value Default value.
+		 * @return mixed
+		 */
+		public static function get_option( $name, $default_value = false ) {
+			if ( self::is_network_mode() ) {
+				return get_site_option( $name, $default_value );
+			}
+			return get_option( $name, $default_value );
+		}
 
-            return false;
-        }
+		/**
+		 * Update a plugin option in network or site storage depending on context.
+		 *
+		 * @param string $name  Option name.
+		 * @param mixed  $value Option value.
+		 * @return bool
+		 */
+		public static function update_option( $name, $value ) {
+			if ( self::is_network_mode() ) {
+				return update_site_option( $name, $value );
+			}
+			return update_option( $name, $value );
+		}
 
-        /**
-         * Add the settings page to the admin menu.
-         */
-        public function add_settings_page() {
-            if ( self::current_user_has_access() ) {
-                add_menu_page(
-                    esc_html__( 'WP Plugin Filter Settings', 'wp-plugin-filter' ),
-                    esc_html__( 'Plugin Filter', 'wp-plugin-filter' ),
-                    'read', // Generic capability, dynamic visibility is verified inside current_user_has_access()
-                    'wp-plugin-filter',
-                    array( 'WPPFilter_SettingsPage', 'render_settings_page' ),
-                    'dashicons-filter', // Nice filter dashicon
-                    66                  // Positioned after Plugins (65)
-                );
-            }
-        }
+		/**
+		 * Get the settings page URL for the current admin context and menu placement.
+		 *
+		 * @return string
+		 */
+		public static function get_settings_page_url() {
+			$menu_position = self::get_option( 'wpf_menu_position', 'top_level' );
+			$path          = ( 'plugins_submenu' === $menu_position )
+				? 'plugins.php?page=wp-plugin-filter'
+				: 'admin.php?page=wp-plugin-filter';
 
-        const PLUGINS_SETTING_ARGS_HIDE = array(
-            'type' => 'array',
-            'sanitize_callback' => array( 'WPPFilter_AdminSettings', 'sanitize_plugins' ),
-            'default' => array()
-        );
+			return self::is_network_mode() ? network_admin_url( $path ) : admin_url( $path );
+		}
 
-        const PLUGIN_STATUS_ARGS = array(
-            'type' => 'array',
-            'sanitize_callback' => array( 'WPPFilter_AdminSettings', 'sanitize_status' ),
-            'default' => array()
-        );
+		/**
+		 * Get the plugins.php URL for the current admin context.
+		 *
+		 * @return string
+		 */
+		public static function get_plugins_page_url() {
+			return self::is_network_mode() ? network_admin_url( 'plugins.php' ) : admin_url( 'plugins.php' );
+		}
 
-        const TAB_POSITION_ARGS = array(
-            'type' => 'string',
-            'sanitize_callback' => 'sanitize_text_field',
-            'default' => 'after_active'
-        );
+		/**
+		 * Return a clean inline SVG data URI for the admin menu icon (viewBox="2 2 20 20").
+		 *
+		 * @return string
+		 */
+		public static function get_menu_icon_data_uri() {
+			$svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="2 2 20 20"><path fill="black" d="M3 4.5A1.5 1.5 0 0 1 4.5 3h15a1.5 1.5 0 0 1 1.15 2.46L14.5 12.84V19a1 1 0 0 1-1.45.89l-3-1.5A1 1 0 0 1 9.5 17.5v-4.66L3.35 5.46A1.5 1.5 0 0 1 3 4.5z"/></svg>';
+			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+			return 'data:image/svg+xml;base64,' . base64_encode( $svg );
+		}
 
-        const ALLOWED_ROLES_ARGS = array(
-            'type' => 'array',
-            'sanitize_callback' => array( 'WPPFilter_AdminSettings', 'sanitize_roles' ),
-            'default' => array()
-        );
+		/**
+		 * Get sanitized whitelisted user IDs.
+		 *
+		 * @return int[]
+		 */
+		public static function get_whitelisted_users() {
+			$users = self::get_option( 'wpf_whitelisted_users', array() );
+			if ( ! is_array( $users ) ) {
+				return array();
+			}
+			return array_values( array_unique( array_filter( array_map( 'absint', $users ) ) ) );
+		}
 
-        /**
-         * Register the plugin settings.
-         */
-        public function register_settings() {
-            register_setting(
-                'wpf_custom_plugin_filter_group',
-                'wpf_plugins_to_hide',
-                self::PLUGINS_SETTING_ARGS_HIDE
-            );
-            register_setting(
-                'wpf_custom_plugin_filter_group',
-                'wpf_hide_unused_plugin_status',
-                self::PLUGIN_STATUS_ARGS
-            );
-            register_setting(
-                'wpf_custom_plugin_filter_group',
-                'wpf_hidden_tab_position',
-                self::TAB_POSITION_ARGS
-            );
-            register_setting(
-                'wpf_custom_plugin_filter_group',
-                'wpf_allowed_roles',
-                self::ALLOWED_ROLES_ARGS
-            );
-        }
+		/**
+		 * Check whether a user is explicitly whitelisted (or Super Admin on Multisite).
+		 *
+		 * @param int $user_id Optional user ID. Defaults to current user.
+		 * @return bool
+		 */
+		public static function is_user_whitelisted( $user_id = 0 ) {
+			$user_id = $user_id ? absint( $user_id ) : get_current_user_id();
+			if ( ! $user_id ) {
+				return false;
+			}
 
-        /**
-         * Sanitize the selected plugins.
-         *
-         * @param array $plugins The selected plugins.
-         * @return array The sanitized plugins.
-         */
-        public static function sanitize_plugins( $plugins ) {
-            if ( ! is_array( $plugins ) ) {
-                return array();
-            }
+			if ( is_multisite() && is_super_admin( $user_id ) ) {
+				return true;
+			}
 
-            $all_plugins     = get_plugins();
-            $allowed_plugins = array_keys( $all_plugins );
+			$whitelisted = self::get_whitelisted_users();
+			return ! empty( $whitelisted ) && in_array( $user_id, $whitelisted, true );
+		}
 
-            $selected_plugins = array();
-            foreach ( $plugins as $plugin_file ) {
-                if ( in_array( $plugin_file, $allowed_plugins, true ) ) {
-                    $selected_plugins[] = sanitize_text_field( $plugin_file );
-                }
-            }
+		/**
+		 * Check whether the user can edit security-sensitive settings
+		 * (Access & Role Control, Whitelisted Users, Stealth Mode, Plugin Locking).
+		 *
+		 * @param int $user_id Optional user ID. Defaults to current user.
+		 * @return bool
+		 */
+		public static function can_manage_security_settings( $user_id = 0 ) {
+			$user_id = $user_id ? absint( $user_id ) : get_current_user_id();
+			if ( ! $user_id ) {
+				return false;
+			}
 
-            return $selected_plugins;
-        }
+			if ( self::is_network_mode() ) {
+				return user_can( $user_id, 'manage_network_options' );
+			}
 
-        /**
-         * Sanitize the plugin status values.
-         *
-         * @param array $status The selected status values.
-         * @return array The sanitized status values.
-         */
-        public static function sanitize_status( $status ) {
-            if ( ! is_array( $status ) ) {
-                return array();
-            }
+			if ( self::is_bypass_active() ) {
+				return user_can( $user_id, 'manage_options' );
+			}
 
-            $allowed_statuses = array(
-                'active',
-                'hidden',
-                'inactive',
-                'recently_activated',
-                'upgrade',
-                'mustuse',
-                'dropins',
-                'auto-update-enabled',
-                'auto-update-disabled'
-            );
+			if ( ! user_can( $user_id, 'manage_options' ) ) {
+				return false;
+			}
 
-            $selected_statuses = array();
-            foreach ( $status as $value ) {
-                if ( in_array( $value, $allowed_statuses, true ) ) {
-                    $selected_statuses[] = sanitize_text_field( $value );
-                }
-            }
+			$whitelisted = self::get_whitelisted_users();
+			if ( ! empty( $whitelisted ) ) {
+				return self::is_user_whitelisted( $user_id );
+			}
 
-            return $selected_statuses;
-        }
+			return true;
+		}
 
-        /**
-         * Sanitize the allowed roles.
-         *
-         * @param array $roles The selected roles.
-         * @return array The sanitized roles.
-         */
-        public static function sanitize_roles( $roles ) {
-            if ( ! is_array( $roles ) ) {
-                return array();
-            }
+		/**
+		 * Check if the user has access to manage plugin filters.
+		 *
+		 * @param int $user_id Optional user ID. Defaults to current user.
+		 * @return bool
+		 */
+		public static function current_user_has_access( $user_id = 0 ) {
+			$user_id = $user_id ? absint( $user_id ) : get_current_user_id();
+			if ( ! $user_id ) {
+				return false;
+			}
 
-            $editable_roles = get_editable_roles();
-            $allowed_roles  = array_keys( $editable_roles );
+			if ( self::is_network_mode() ) {
+				$has_access = user_can( $user_id, 'manage_network_plugins' );
+				return (bool) apply_filters( 'wppfilter_user_has_access', $has_access, $user_id );
+			}
 
-            $selected_roles = array();
-            foreach ( $roles as $role ) {
-                if ( in_array( $role, $allowed_roles, true ) ) {
-                    $selected_roles[] = sanitize_text_field( $role );
-                }
-            }
+			if ( self::is_bypass_active() ) {
+				$has_access = user_can( $user_id, 'manage_options' ) || user_can( $user_id, 'activate_plugins' );
+				return (bool) apply_filters( 'wppfilter_user_has_access', $has_access, $user_id );
+			}
 
-            return $selected_roles;
-        }
+			if ( self::is_user_whitelisted( $user_id ) ) {
+				return (bool) apply_filters( 'wppfilter_user_has_access', true, $user_id );
+			}
 
-        /**
-         * Add the settings link on the plugin page.
-         *
-         * @param array $links The existing links.
-         * @return array The modified links.
-         */
-        public function plugin_action_links( $links ) {
-            $settings_url  = is_multisite() 
-                ? network_admin_url( 'admin.php?page=wp-plugin-filter' ) 
-                : admin_url( 'admin.php?page=wp-plugin-filter' );
-            $settings_link = '<a href="' . esc_url( $settings_url ) . '">' . esc_html__( 'Settings', 'wp-plugin-filter' ) . '</a>';
-            $docs_link     = '<a href="https://mike.co.ke/wordpress-category/wp-plugin-filter/" target="_blank">' . esc_html__( 'Docs', 'wp-plugin-filter' ) . '</a>';
-            $support_link  = '<a href="https://wordpress.org/support/plugin/wp-plugin-filter/#new-topic-0" target="_blank">' . esc_html__( 'Support', 'wp-plugin-filter' ) . '</a>';
+			$whitelisted   = self::get_whitelisted_users();
+			$allowed_roles = self::get_option( 'wpf_allowed_roles', array() );
+			if ( ! is_array( $allowed_roles ) ) {
+				$allowed_roles = array();
+			}
 
-            return array_merge( array( $settings_link, $docs_link, $support_link ), $links );
-        }
-        
-    }
+			// If Stealth Mode is active and explicit whitelisted users exist, non-whitelisted admins lose access unless their role is explicitly allowed.
+			$has_access = false;
+			if ( self::is_stealth_mode_enabled() && ! empty( $whitelisted ) ) {
+				$user = get_userdata( $user_id );
+				if ( $user && is_array( $user->roles ) ) {
+					foreach ( $user->roles as $role ) {
+						if ( in_array( $role, $allowed_roles, true ) ) {
+							$has_access = true;
+							break;
+						}
+					}
+				}
+			} elseif ( user_can( $user_id, 'manage_options' ) ) {
+				$has_access = true;
+			} elseif ( empty( $allowed_roles ) ) {
+				$has_access = user_can( $user_id, 'activate_plugins' );
+			} else {
+				$user = get_userdata( $user_id );
+				if ( $user && is_array( $user->roles ) ) {
+					foreach ( $user->roles as $role ) {
+						if ( in_array( $role, $allowed_roles, true ) ) {
+							$has_access = true;
+							break;
+						}
+					}
+				}
+			}
+
+			/**
+			 * Filter whether a user has access to WP Plugin Filter settings and actions.
+			 *
+			 * @param bool $has_access Whether the user has access.
+			 * @param int  $user_id    The user ID being checked.
+			 */
+			return (bool) apply_filters( 'wppfilter_user_has_access', $has_access, $user_id );
+		}
+
+		/**
+		 * Whether Stealth Mode is enabled (and not bypassed).
+		 *
+		 * @return bool
+		 */
+		public static function is_stealth_mode_enabled() {
+			return ! self::is_bypass_active() && (bool) self::get_option( 'wpf_stealth_mode', false );
+		}
+
+		/**
+		 * Whether Lock Protected Plugins is enabled (and not bypassed).
+		 *
+		 * @return bool
+		 */
+		public static function is_lock_protected_enabled() {
+			return ! self::is_bypass_active() && (bool) self::get_option( 'wpf_lock_protected_plugins', false );
+		}
+
+		/**
+		 * Whether Hide Update Badges for restricted users is enabled (and not bypassed).
+		 *
+		 * @return bool
+		 */
+		public static function is_hide_update_badges_enabled() {
+			return ! self::is_bypass_active() && (bool) self::get_option( 'wpf_hide_update_badges', false );
+		}
+
+		/**
+		 * Determine whether plugins should be hidden on plugins.php for the given user.
+		 *
+		 * @param int $user_id Optional user ID. Defaults to current user.
+		 * @return bool
+		 */
+		public static function should_hide_plugins_for_user( $user_id = 0 ) {
+			if ( self::is_bypass_active() ) {
+				return false;
+			}
+
+			$user_id = $user_id ? absint( $user_id ) : get_current_user_id();
+			$mode    = self::get_option( 'wpf_visibility_mode', 'all' );
+
+			if ( 'all' === $mode ) {
+				return true;
+			}
+
+			if ( self::is_user_whitelisted( $user_id ) ) {
+				return false;
+			}
+
+			if ( 'non_whitelisted' === $mode ) {
+				return true;
+			}
+
+			if ( 'specific_roles' === $mode ) {
+				$hidden_for_roles = self::get_option( 'wpf_hidden_for_roles', array() );
+				if ( ! is_array( $hidden_for_roles ) || empty( $hidden_for_roles ) ) {
+					return false;
+				}
+				$user = get_userdata( $user_id );
+				if ( $user && is_array( $user->roles ) ) {
+					foreach ( $user->roles as $role ) {
+						if ( in_array( $role, $hidden_for_roles, true ) ) {
+							return true;
+						}
+					}
+				}
+				return false;
+			}
+
+			return true;
+		}
+
+		/**
+		 * Determine whether a user is restricted under agency hardening rules
+		 * (Stealth Mode, Lock Protected Plugins, Hide Update Badges).
+		 *
+		 * @param int $user_id Optional user ID. Defaults to current user.
+		 * @return bool
+		 */
+		public static function is_user_restricted( $user_id = 0 ) {
+			if ( self::is_bypass_active() ) {
+				return false;
+			}
+
+			$user_id = $user_id ? absint( $user_id ) : get_current_user_id();
+			if ( ! $user_id ) {
+				return false;
+			}
+
+			if ( self::is_user_whitelisted( $user_id ) ) {
+				return (bool) apply_filters( 'wppfilter_user_is_restricted', false, $user_id );
+			}
+
+			$whitelisted = self::get_whitelisted_users();
+			$mode        = self::get_option( 'wpf_visibility_mode', 'all' );
+
+			if ( 'specific_roles' === $mode ) {
+				$restricted = self::should_hide_plugins_for_user( $user_id );
+			} elseif ( ! empty( $whitelisted ) ) {
+				// Whitelist is populated and this user is not on it.
+				$restricted = true;
+			} else {
+				// No explicit whitelist: restrict non-administrators.
+				$restricted = ! user_can( $user_id, 'manage_options' );
+			}
+
+			/**
+			 * Filter whether a user is considered restricted for stealth, locking, and update-badge hiding.
+			 *
+			 * @param bool $restricted Whether the user is restricted.
+			 * @param int  $user_id    The user ID.
+			 */
+			return (bool) apply_filters( 'wppfilter_user_is_restricted', $restricted, $user_id );
+		}
+
+		/**
+		 * Get the list of valid, currently installed hidden plugins for a user.
+		 *
+		 * @param int $user_id Optional user ID. Defaults to current user.
+		 * @return array
+		 */
+		public static function get_hidden_plugins( $user_id = 0 ) {
+			$user_id = $user_id ? absint( $user_id ) : get_current_user_id();
+			$stored  = self::get_option( 'wpf_plugins_to_hide', array() );
+
+			if ( ! is_array( $stored ) ) {
+				$stored = array();
+			}
+
+			if ( ! function_exists( 'get_plugins' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/plugin.php';
+			}
+
+			$installed = array_keys( get_plugins() );
+			$valid     = array_values( array_intersect( $stored, $installed ) );
+
+			// In Stealth Mode, also hide WP Plugin Filter itself from restricted users.
+			if ( self::is_stealth_mode_enabled() && self::is_user_restricted( $user_id ) ) {
+				if ( ! in_array( WPPFILTER_PLUGIN_BASENAME, $valid, true ) ) {
+					$valid[] = WPPFILTER_PLUGIN_BASENAME;
+				}
+			}
+
+			/**
+			 * Filter the list of hidden plugins for a given user.
+			 *
+			 * @param array $valid   List of plugin basenames to hide.
+			 * @param int   $user_id The user ID being evaluated.
+			 */
+			$filtered = apply_filters( 'wppfilter_hidden_plugins', $valid, $user_id );
+
+			return is_array( $filtered ) ? array_values( array_unique( $filtered ) ) : array();
+		}
+
+		/**
+		 * Get the list of plugins protected from deactivation/deletion/editing for a user.
+		 *
+		 * @param int $user_id Optional user ID. Defaults to current user.
+		 * @return array
+		 */
+		public static function get_protected_plugins( $user_id = 0 ) {
+			$user_id = $user_id ? absint( $user_id ) : get_current_user_id();
+
+			if ( ! self::is_lock_protected_enabled() || ! self::is_user_restricted( $user_id ) ) {
+				return array();
+			}
+
+			$protected = self::get_hidden_plugins( $user_id );
+
+			/**
+			 * Filter the list of protected (locked) plugins for a restricted user.
+			 *
+			 * @param array $protected List of plugin basenames.
+			 * @param int   $user_id   The user ID being evaluated.
+			 */
+			$filtered = apply_filters( 'wppfilter_protected_plugins', $protected, $user_id );
+
+			return is_array( $filtered ) ? array_values( array_unique( $filtered ) ) : array();
+		}
+
+		/**
+		 * Get sanitized custom plugin groups.
+		 *
+		 * @return array
+		 */
+		public static function get_plugin_groups() {
+			$groups = self::get_option( 'wpf_plugin_groups', array() );
+			return is_array( $groups ) ? $groups : array();
+		}
+
+		/**
+		 * Allow delegated roles to save plugin filter settings via options.php.
+		 *
+		 * @param string $capability Default required capability.
+		 * @return string
+		 */
+		public function filter_option_page_capability( $capability ) {
+			if ( self::current_user_has_access() ) {
+				return 'read';
+			}
+			return $capability;
+		}
+
+		/**
+		 * Add the settings page to the site admin menu.
+		 */
+		public function add_settings_page() {
+			if ( ! self::current_user_has_access() ) {
+				return;
+			}
+
+			if ( self::is_stealth_mode_enabled() && self::is_user_restricted() ) {
+				return;
+			}
+
+			$menu_position = self::get_option( 'wpf_menu_position', 'top_level' );
+
+			if ( 'plugins_submenu' === $menu_position ) {
+				add_submenu_page(
+					'plugins.php',
+					esc_html__( 'WP Plugin Filter Settings', 'wp-plugin-filter' ),
+					esc_html__( 'Plugin Filter', 'wp-plugin-filter' ),
+					'read',
+					'wp-plugin-filter',
+					array( 'WPPFilter_SettingsPage', 'render_settings_page' )
+				);
+			} else {
+				add_menu_page(
+					esc_html__( 'WP Plugin Filter Settings', 'wp-plugin-filter' ),
+					esc_html__( 'Plugin Filter', 'wp-plugin-filter' ),
+					'read',
+					'wp-plugin-filter',
+					array( 'WPPFilter_SettingsPage', 'render_settings_page' ),
+					self::get_menu_icon_data_uri(),
+					66
+				);
+			}
+		}
+
+		/**
+		 * Add the settings page to the Multisite Network Admin menu.
+		 */
+		public function add_network_settings_page() {
+			if ( ! current_user_can( 'manage_network_options' ) ) {
+				return;
+			}
+
+			$menu_position = self::get_option( 'wpf_menu_position', 'top_level' );
+
+			if ( 'plugins_submenu' === $menu_position ) {
+				add_submenu_page(
+					'plugins.php',
+					esc_html__( 'WP Plugin Filter Settings', 'wp-plugin-filter' ),
+					esc_html__( 'Plugin Filter', 'wp-plugin-filter' ),
+					'manage_network_options',
+					'wp-plugin-filter',
+					array( 'WPPFilter_SettingsPage', 'render_settings_page' )
+				);
+			} else {
+				add_menu_page(
+					esc_html__( 'WP Plugin Filter Settings', 'wp-plugin-filter' ),
+					esc_html__( 'Plugin Filter', 'wp-plugin-filter' ),
+					'manage_network_options',
+					'wp-plugin-filter',
+					array( 'WPPFilter_SettingsPage', 'render_settings_page' ),
+					self::get_menu_icon_data_uri(),
+					66
+				);
+			}
+		}
+
+		/**
+		 * Register plugin settings for single-site options.php.
+		 */
+		public function register_settings() {
+			register_setting(
+				'wpf_custom_plugin_filter_group',
+				'wpf_plugins_to_hide',
+				array(
+					'type'              => 'array',
+					'sanitize_callback' => array( __CLASS__, 'sanitize_plugins' ),
+					'default'           => array(),
+				)
+			);
+
+			register_setting(
+				'wpf_custom_plugin_filter_group',
+				'wpf_hide_unused_plugin_status',
+				array(
+					'type'              => 'array',
+					'sanitize_callback' => array( __CLASS__, 'sanitize_status' ),
+					'default'           => array(),
+				)
+			);
+
+			register_setting(
+				'wpf_custom_plugin_filter_group',
+				'wpf_hidden_tab_position',
+				array(
+					'type'              => 'string',
+					'sanitize_callback' => array( __CLASS__, 'sanitize_tab_position' ),
+					'default'           => 'after_active',
+				)
+			);
+
+			register_setting(
+				'wpf_custom_plugin_filter_group',
+				'wpf_plugin_groups',
+				array(
+					'type'              => 'array',
+					'sanitize_callback' => array( __CLASS__, 'sanitize_plugin_groups' ),
+					'default'           => array(),
+				)
+			);
+
+			register_setting(
+				'wpf_custom_plugin_filter_group',
+				'wpf_allowed_roles',
+				array(
+					'type'              => 'array',
+					'sanitize_callback' => array( __CLASS__, 'sanitize_roles' ),
+					'default'           => array(),
+				)
+			);
+
+			register_setting(
+				'wpf_custom_plugin_filter_group',
+				'wpf_whitelisted_users',
+				array(
+					'type'              => 'array',
+					'sanitize_callback' => array( __CLASS__, 'sanitize_whitelisted_users' ),
+					'default'           => array(),
+				)
+			);
+
+			register_setting(
+				'wpf_custom_plugin_filter_group',
+				'wpf_visibility_mode',
+				array(
+					'type'              => 'string',
+					'sanitize_callback' => array( __CLASS__, 'sanitize_visibility_mode' ),
+					'default'           => 'all',
+				)
+			);
+
+			register_setting(
+				'wpf_custom_plugin_filter_group',
+				'wpf_hidden_for_roles',
+				array(
+					'type'              => 'array',
+					'sanitize_callback' => array( __CLASS__, 'sanitize_hidden_for_roles' ),
+					'default'           => array(),
+				)
+			);
+
+			register_setting(
+				'wpf_custom_plugin_filter_group',
+				'wpf_stealth_mode',
+				array(
+					'type'              => 'boolean',
+					'sanitize_callback' => array( __CLASS__, 'sanitize_stealth_mode' ),
+					'default'           => false,
+				)
+			);
+
+			register_setting(
+				'wpf_custom_plugin_filter_group',
+				'wpf_lock_protected_plugins',
+				array(
+					'type'              => 'boolean',
+					'sanitize_callback' => array( __CLASS__, 'sanitize_lock_protected' ),
+					'default'           => false,
+				)
+			);
+
+			register_setting(
+				'wpf_custom_plugin_filter_group',
+				'wpf_hide_update_badges',
+				array(
+					'type'              => 'boolean',
+					'sanitize_callback' => array( __CLASS__, 'sanitize_hide_update_badges' ),
+					'default'           => false,
+				)
+			);
+
+			register_setting(
+				'wpf_custom_plugin_filter_group',
+				'wpf_menu_position',
+				array(
+					'type'              => 'string',
+					'sanitize_callback' => array( __CLASS__, 'sanitize_menu_position' ),
+					'default'           => 'top_level',
+				)
+			);
+		}
+
+		/**
+		 * Handle saving settings in Multisite Network Admin.
+		 */
+		public function handle_network_settings_save() {
+			if ( ! current_user_can( 'manage_network_options' ) ) {
+				wp_die( esc_html__( 'You do not have sufficient permissions to manage network settings.', 'wp-plugin-filter' ) );
+			}
+
+			check_admin_referer( 'wpf_network_settings_save', 'wpf_network_nonce' );
+
+			$raw_plugins = isset( $_POST['wpf_plugins_to_hide'] ) && is_array( $_POST['wpf_plugins_to_hide'] )
+				? array_map( 'sanitize_text_field', wp_unslash( $_POST['wpf_plugins_to_hide'] ) )
+				: array();
+			update_site_option( 'wpf_plugins_to_hide', self::sanitize_plugins( $raw_plugins ) );
+
+			$raw_status = isset( $_POST['wpf_hide_unused_plugin_status'] ) && is_array( $_POST['wpf_hide_unused_plugin_status'] )
+				? array_map( 'sanitize_text_field', wp_unslash( $_POST['wpf_hide_unused_plugin_status'] ) )
+				: array();
+			update_site_option( 'wpf_hide_unused_plugin_status', self::sanitize_status( $raw_status ) );
+
+			$raw_tab_pos = isset( $_POST['wpf_hidden_tab_position'] )
+				? sanitize_text_field( wp_unslash( $_POST['wpf_hidden_tab_position'] ) )
+				: 'after_active';
+			update_site_option( 'wpf_hidden_tab_position', self::sanitize_tab_position( $raw_tab_pos ) );
+
+			$raw_groups = isset( $_POST['wpf_plugin_groups'] ) && is_array( $_POST['wpf_plugin_groups'] )
+				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+				? wp_unslash( $_POST['wpf_plugin_groups'] )
+				: array();
+			update_site_option( 'wpf_plugin_groups', self::sanitize_plugin_groups( $raw_groups ) );
+
+			$raw_menu_pos = isset( $_POST['wpf_menu_position'] )
+				? sanitize_text_field( wp_unslash( $_POST['wpf_menu_position'] ) )
+				: 'top_level';
+			update_site_option( 'wpf_menu_position', self::sanitize_menu_position( $raw_menu_pos ) );
+
+			$raw_stealth = ! empty( $_POST['wpf_stealth_mode'] );
+			update_site_option( 'wpf_stealth_mode', $raw_stealth );
+
+			$raw_lock = ! empty( $_POST['wpf_lock_protected_plugins'] );
+			update_site_option( 'wpf_lock_protected_plugins', $raw_lock );
+
+			$raw_hide_updates = ! empty( $_POST['wpf_hide_update_badges'] );
+			update_site_option( 'wpf_hide_update_badges', $raw_hide_updates );
+
+			$redirect_url = add_query_arg( 'wpf_updated', '1', self::get_settings_page_url() );
+			wp_safe_redirect( $redirect_url );
+			exit;
+		}
+
+		/**
+		 * Sanitize the selected plugins against installed plugins.
+		 *
+		 * @param mixed $plugins The selected plugins.
+		 * @return array
+		 */
+		public static function sanitize_plugins( $plugins ) {
+			if ( ! is_array( $plugins ) ) {
+				return array();
+			}
+
+			if ( ! function_exists( 'get_plugins' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/plugin.php';
+			}
+
+			$allowed_plugins  = array_keys( get_plugins() );
+			$selected_plugins = array();
+
+			foreach ( $plugins as $plugin_file ) {
+				$plugin_file = sanitize_text_field( (string) $plugin_file );
+				if ( in_array( $plugin_file, $allowed_plugins, true ) ) {
+					$selected_plugins[] = $plugin_file;
+				}
+			}
+
+			return array_values( array_unique( $selected_plugins ) );
+		}
+
+		/**
+		 * Sanitize the plugin status values to hide.
+		 *
+		 * @param mixed $status The selected status values.
+		 * @return array
+		 */
+		public static function sanitize_status( $status ) {
+			if ( ! is_array( $status ) ) {
+				return array();
+			}
+
+			$allowed_statuses = array(
+				'active',
+				'hidden',
+				'inactive',
+				'recently_activated',
+				'upgrade',
+				'mustuse',
+				'dropins',
+				'auto-update-enabled',
+				'auto-update-disabled',
+			);
+
+			$selected_statuses = array();
+			foreach ( $status as $value ) {
+				$value = sanitize_text_field( (string) $value );
+				if ( in_array( $value, $allowed_statuses, true ) ) {
+					$selected_statuses[] = $value;
+				}
+			}
+
+			return array_values( array_unique( $selected_statuses ) );
+		}
+
+		/**
+		 * Sanitize the Hidden tab position setting.
+		 *
+		 * @param mixed $position The submitted position.
+		 * @return string
+		 */
+		public static function sanitize_tab_position( $position ) {
+			$position = sanitize_text_field( (string) $position );
+			return in_array( $position, array( 'after_active', 'default' ), true ) ? $position : 'after_active';
+		}
+
+		/**
+		 * Sanitize the menu placement setting.
+		 *
+		 * @param mixed $position The submitted menu position.
+		 * @return string
+		 */
+		public static function sanitize_menu_position( $position ) {
+			if ( ! self::can_manage_security_settings() ) {
+				return self::get_option( 'wpf_menu_position', 'top_level' );
+			}
+			$position = sanitize_text_field( (string) $position );
+			return in_array( $position, array( 'top_level', 'plugins_submenu' ), true ) ? $position : 'top_level';
+		}
+
+		/**
+		 * Sanitize the allowed roles for managing plugin filters.
+		 *
+		 * @param mixed $roles The selected roles.
+		 * @return array
+		 */
+		public static function sanitize_roles( $roles ) {
+			if ( ! self::can_manage_security_settings() ) {
+				return (array) self::get_option( 'wpf_allowed_roles', array() );
+			}
+
+			if ( ! is_array( $roles ) ) {
+				return array();
+			}
+
+			$editable_roles = get_editable_roles();
+			$allowed_roles  = array_keys( $editable_roles );
+			$selected_roles = array();
+
+			foreach ( $roles as $role ) {
+				$role = sanitize_text_field( (string) $role );
+				if ( in_array( $role, $allowed_roles, true ) ) {
+					$selected_roles[] = $role;
+				}
+			}
+
+			return array_values( array_unique( $selected_roles ) );
+		}
+
+		/**
+		 * Sanitize whitelisted user IDs with an anti-lockout guard.
+		 *
+		 * @param mixed $user_ids Submitted user IDs.
+		 * @return int[]
+		 */
+		public static function sanitize_whitelisted_users( $user_ids ) {
+			if ( ! self::can_manage_security_settings() ) {
+				return self::get_whitelisted_users();
+			}
+
+			$valid_ids = array();
+			if ( is_array( $user_ids ) ) {
+				foreach ( $user_ids as $id ) {
+					$id = absint( $id );
+					if ( $id > 0 && get_userdata( $id ) ) {
+						$valid_ids[] = $id;
+					}
+				}
+			}
+
+			$valid_ids = array_values( array_unique( $valid_ids ) );
+
+			// Anti-lockout guard: if stealth mode, locking, or non_whitelisted mode is being enabled,
+			// or if any whitelist is set, guarantee the current user stays whitelisted.
+			$current_user_id = get_current_user_id();
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$enabling_stealth = ! empty( $_POST['wpf_stealth_mode'] );
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$enabling_lock = ! empty( $_POST['wpf_lock_protected_plugins'] );
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$visibility_mode = isset( $_POST['wpf_visibility_mode'] ) ? sanitize_text_field( wp_unslash( $_POST['wpf_visibility_mode'] ) ) : '';
+
+			$needs_self_guard = ( ! empty( $valid_ids ) || $enabling_stealth || $enabling_lock || 'non_whitelisted' === $visibility_mode );
+
+			if ( $needs_self_guard && $current_user_id > 0 && ! in_array( $current_user_id, $valid_ids, true ) ) {
+				$valid_ids[] = $current_user_id;
+				if ( function_exists( 'add_settings_error' ) ) {
+					add_settings_error(
+						'wpf_custom_plugin_filter_group',
+						'wpf_anti_lockout_guard',
+						__( 'Anti-lockout guard: your account was automatically included in Whitelisted Primary Administrators so you cannot lock yourself out.', 'wp-plugin-filter' ),
+						'info'
+					);
+				}
+			}
+
+			return $valid_ids;
+		}
+
+		/**
+		 * Sanitize visibility scope mode.
+		 *
+		 * @param mixed $mode Submitted visibility mode.
+		 * @return string
+		 */
+		public static function sanitize_visibility_mode( $mode ) {
+			if ( ! self::can_manage_security_settings() ) {
+				return (string) self::get_option( 'wpf_visibility_mode', 'all' );
+			}
+
+			$mode = sanitize_text_field( (string) $mode );
+			return in_array( $mode, array( 'all', 'non_whitelisted', 'specific_roles' ), true ) ? $mode : 'all';
+		}
+
+		/**
+		 * Sanitize roles for which plugins should be hidden in specific_roles mode.
+		 *
+		 * @param mixed $roles Submitted roles.
+		 * @return array
+		 */
+		public static function sanitize_hidden_for_roles( $roles ) {
+			if ( ! self::can_manage_security_settings() ) {
+				return (array) self::get_option( 'wpf_hidden_for_roles', array() );
+			}
+
+			if ( ! is_array( $roles ) ) {
+				return array();
+			}
+
+			$editable_roles = get_editable_roles();
+			$allowed_roles  = array_keys( $editable_roles );
+			$selected       = array();
+
+			foreach ( $roles as $role ) {
+				$role = sanitize_text_field( (string) $role );
+				if ( in_array( $role, $allowed_roles, true ) ) {
+					$selected[] = $role;
+				}
+			}
+
+			return array_values( array_unique( $selected ) );
+		}
+
+		/**
+		 * Sanitize stealth mode checkbox.
+		 *
+		 * @param mixed $value Submitted value.
+		 * @return bool
+		 */
+		public static function sanitize_stealth_mode( $value ) {
+			if ( ! self::can_manage_security_settings() ) {
+				return (bool) self::get_option( 'wpf_stealth_mode', false );
+			}
+			return ! empty( $value );
+		}
+
+		/**
+		 * Sanitize lock protected plugins checkbox.
+		 *
+		 * @param mixed $value Submitted value.
+		 * @return bool
+		 */
+		public static function sanitize_lock_protected( $value ) {
+			if ( ! self::can_manage_security_settings() ) {
+				return (bool) self::get_option( 'wpf_lock_protected_plugins', false );
+			}
+			return ! empty( $value );
+		}
+
+		/**
+		 * Sanitize hide update badges checkbox.
+		 *
+		 * @param mixed $value Submitted value.
+		 * @return bool
+		 */
+		public static function sanitize_hide_update_badges( $value ) {
+			if ( ! self::can_manage_security_settings() ) {
+				return (bool) self::get_option( 'wpf_hide_update_badges', false );
+			}
+			return ! empty( $value );
+		}
+
+		/**
+		 * Sanitize custom plugin groups.
+		 *
+		 * @param mixed $groups Raw groups array.
+		 * @return array
+		 */
+		public static function sanitize_plugin_groups( $groups ) {
+			if ( ! is_array( $groups ) ) {
+				return array();
+			}
+
+			if ( ! function_exists( 'get_plugins' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/plugin.php';
+			}
+
+			$installed_plugins = array_keys( get_plugins() );
+			$sanitized_groups  = array();
+			$seen_slugs        = array();
+
+			foreach ( $groups as $group ) {
+				if ( ! is_array( $group ) ) {
+					continue;
+				}
+
+				$name = isset( $group['name'] ) ? sanitize_text_field( (string) $group['name'] ) : '';
+				if ( '' === $name ) {
+					continue;
+				}
+
+				$raw_slug = isset( $group['slug'] ) && '' !== trim( (string) $group['slug'] )
+					? (string) $group['slug']
+					: $name;
+				$slug     = sanitize_title( $raw_slug );
+
+				if ( '' === $slug || in_array( $slug, self::RESERVED_GROUP_SLUGS, true ) ) {
+					$slug = 'group-' . $slug;
+				}
+
+				if ( in_array( $slug, $seen_slugs, true ) ) {
+					continue;
+				}
+
+				$group_plugins = array();
+				if ( isset( $group['plugins'] ) && is_array( $group['plugins'] ) ) {
+					foreach ( $group['plugins'] as $plugin_file ) {
+						$plugin_file = sanitize_text_field( (string) $plugin_file );
+						if ( in_array( $plugin_file, $installed_plugins, true ) ) {
+							$group_plugins[] = $plugin_file;
+						}
+					}
+				}
+
+				$seen_slugs[]       = $slug;
+				$sanitized_groups[] = array(
+					'slug'    => $slug,
+					'name'    => $name,
+					'plugins' => array_values( array_unique( $group_plugins ) ),
+				);
+			}
+
+			return $sanitized_groups;
+		}
+
+		/**
+		 * Add quick action links on the Plugins list page.
+		 *
+		 * @param array $links Existing links.
+		 * @return array
+		 */
+		public function plugin_action_links( $links ) {
+			if ( self::is_stealth_mode_enabled() && self::is_user_restricted() ) {
+				return $links;
+			}
+
+			$extra_links = array();
+
+			if ( self::current_user_has_access() ) {
+				$extra_links[] = '<a href="' . esc_url( self::get_settings_page_url() ) . '">' . esc_html__( 'Settings', 'wp-plugin-filter' ) . '</a>';
+			}
+
+			$extra_links[] = '<a href="https://mike.co.ke/wordpress-category/wp-plugin-filter/" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Docs', 'wp-plugin-filter' ) . '</a>';
+			$extra_links[] = '<a href="https://wordpress.org/support/plugin/wp-plugin-filter/#new-topic-0" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Support', 'wp-plugin-filter' ) . '</a>';
+
+			return array_merge( $extra_links, $links );
+		}
+	}
 }
