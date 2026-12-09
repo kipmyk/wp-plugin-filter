@@ -47,6 +47,8 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 			add_action( 'admin_init', array( $this, 'register_settings' ) );
 			add_action( 'network_admin_edit_wpf_save_network_settings', array( $this, 'handle_network_settings_save' ) );
 			add_action( 'wp_ajax_wpf_save_settings', array( $this, 'ajax_save_settings' ) );
+			add_action( 'wp_ajax_wpf_export_settings', array( $this, 'ajax_export_settings' ) );
+			add_action( 'wp_ajax_wpf_import_settings', array( $this, 'ajax_import_settings' ) );
 			add_filter( 'option_page_capability_wpf_custom_plugin_filter_group', array( $this, 'filter_option_page_capability' ) );
 
 			new WPPFilter_ActivityLog();
@@ -973,6 +975,197 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 			);
 
 			wp_send_json_success( $response );
+		}
+
+		/**
+		 * Handle AJAX export of plugin filter settings as portable JSON.
+		 */
+		public function ajax_export_settings() {
+			check_ajax_referer( 'wpf_export_import', 'wpf_ei_nonce' );
+
+			$is_network = ! empty( $_POST['wpf_is_network'] ) && is_multisite();
+			$allowed    = $is_network
+				? current_user_can( 'manage_network_options' )
+				: self::can_manage_security_settings();
+
+			if ( ! $allowed ) {
+				wp_send_json_error(
+					array( 'message' => __( 'You do not have sufficient permissions to export settings.', 'wp-plugin-filter' ) ),
+					403
+				);
+			}
+
+			$get_opt = function ( $name, $default_val = false ) use ( $is_network ) {
+				return $is_network ? get_site_option( $name, $default_val ) : get_option( $name, $default_val );
+			};
+
+			if ( ! function_exists( 'get_plugins' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/plugin.php';
+			}
+
+			$installed       = array_keys( get_plugins() );
+			$stored_selected = array_values( array_intersect( (array) $get_opt( 'wpf_plugins_to_hide', array() ), $installed ) );
+
+			$payload = array(
+				'plugin'         => 'wp-plugin-filter',
+				'schema_version' => 1,
+				'plugin_version' => WPPFILTER_VERSION,
+				'exported_at'    => gmdate( 'c' ),
+				'settings'       => array(
+					'wpf_filter_mode'               => self::sanitize_filter_mode( $get_opt( 'wpf_filter_mode', 'blacklist' ) ),
+					'wpf_plugins_to_hide'           => $stored_selected,
+					'wpf_plugin_notes'              => self::sanitize_plugin_notes( $get_opt( 'wpf_plugin_notes', array() ) ),
+					'wpf_plugin_groups'             => self::sanitize_plugin_groups( $get_opt( 'wpf_plugin_groups', array() ) ),
+					'wpf_hide_unused_plugin_status' => self::sanitize_status( $get_opt( 'wpf_hide_unused_plugin_status', array() ) ),
+					'wpf_hidden_tab_position'       => self::sanitize_tab_position( $get_opt( 'wpf_hidden_tab_position', 'after_active' ) ),
+					'wpf_menu_position'             => self::sanitize_menu_position( $get_opt( 'wpf_menu_position', 'top_level' ) ),
+					'wpf_visibility_mode'           => self::sanitize_visibility_mode( $get_opt( 'wpf_visibility_mode', 'all' ) ),
+					'wpf_hidden_for_roles'          => self::sanitize_hidden_for_roles( $get_opt( 'wpf_hidden_for_roles', array() ) ),
+					'wpf_allowed_roles'             => self::sanitize_roles( $get_opt( 'wpf_allowed_roles', array() ) ),
+					'wpf_stealth_mode'              => (bool) $get_opt( 'wpf_stealth_mode', false ),
+					'wpf_lock_protected_plugins'    => (bool) $get_opt( 'wpf_lock_protected_plugins', false ),
+					'wpf_hide_update_badges'        => (bool) $get_opt( 'wpf_hide_update_badges', false ),
+					'wpf_hide_plugins_menu'         => (bool) $get_opt( 'wpf_hide_plugins_menu', false ),
+				),
+			);
+
+			wp_send_json_success(
+				array(
+					'filename' => 'wp-plugin-filter-settings-' . gmdate( 'Y-m-d' ) . '.json',
+					'payload'  => $payload,
+				)
+			);
+		}
+
+		/**
+		 * Handle AJAX import of validated JSON settings (skips uninstalled plugins cleanly).
+		 */
+		public function ajax_import_settings() {
+			check_ajax_referer( 'wpf_export_import', 'wpf_ei_nonce' );
+
+			$is_network = ! empty( $_POST['wpf_is_network'] ) && is_multisite();
+			$allowed    = $is_network
+				? current_user_can( 'manage_network_options' )
+				: self::can_manage_security_settings();
+
+			if ( ! $allowed ) {
+				wp_send_json_error(
+					array( 'message' => __( 'You do not have sufficient permissions to import settings.', 'wp-plugin-filter' ) ),
+					403
+				);
+			}
+
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$raw_json = isset( $_POST['wpf_import_json'] ) ? wp_unslash( (string) $_POST['wpf_import_json'] ) : '';
+			if ( '' === trim( $raw_json ) || strlen( $raw_json ) > 262144 ) {
+				wp_send_json_error(
+					array( 'message' => __( 'Invalid or oversized JSON payload (maximum 256 KB).', 'wp-plugin-filter' ) ),
+					400
+				);
+			}
+
+			$decoded = json_decode( $raw_json, true );
+			if ( ! is_array( $decoded ) || ! isset( $decoded['settings'] ) || ! is_array( $decoded['settings'] ) ) {
+				wp_send_json_error(
+					array( 'message' => __( 'The uploaded file is not a valid WP Plugin Filter export.', 'wp-plugin-filter' ) ),
+					400
+				);
+			}
+
+			if ( isset( $decoded['plugin'] ) && 'wp-plugin-filter' !== $decoded['plugin'] ) {
+				wp_send_json_error(
+					array( 'message' => __( 'This JSON file does not belong to WP Plugin Filter.', 'wp-plugin-filter' ) ),
+					400
+				);
+			}
+
+			$settings = $decoded['settings'];
+
+			if ( ! function_exists( 'get_plugins' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/plugin.php';
+			}
+
+			$installed = array_keys( get_plugins() );
+
+			$set_opt = function ( $name, $val, $autoload = null ) use ( $is_network ) {
+				if ( $is_network ) {
+					return update_site_option( $name, $val );
+				}
+				return null === $autoload ? update_option( $name, $val ) : update_option( $name, $val, $autoload );
+			};
+
+			// Count matched vs skipped plugins (uninstalled plugins never touch the DB).
+			$raw_selected     = isset( $settings['wpf_plugins_to_hide'] ) && is_array( $settings['wpf_plugins_to_hide'] ) ? $settings['wpf_plugins_to_hide'] : array();
+			$clean_selected   = self::sanitize_plugins( $raw_selected );
+			$skipped_selected = max( 0, count( array_unique( $raw_selected ) ) - count( $clean_selected ) );
+
+			$raw_notes     = isset( $settings['wpf_plugin_notes'] ) && is_array( $settings['wpf_plugin_notes'] ) ? $settings['wpf_plugin_notes'] : array();
+			$clean_notes   = self::sanitize_plugin_notes( $raw_notes );
+			$skipped_notes = max( 0, count( $raw_notes ) - count( $clean_notes ) );
+
+			$raw_groups   = isset( $settings['wpf_plugin_groups'] ) && is_array( $settings['wpf_plugin_groups'] ) ? $settings['wpf_plugin_groups'] : array();
+			$clean_groups = array_values(
+				array_filter(
+					self::sanitize_plugin_groups( $raw_groups ),
+					static function ( $group ) {
+						return ! empty( $group['plugins'] );
+					}
+				)
+			);
+
+			$set_opt( 'wpf_filter_mode', self::sanitize_filter_mode( $settings['wpf_filter_mode'] ?? 'blacklist' ), false );
+			$set_opt( 'wpf_plugins_to_hide', $clean_selected );
+			$set_opt( 'wpf_plugin_notes', $clean_notes, false );
+			$set_opt( 'wpf_plugin_groups', $clean_groups );
+			$set_opt( 'wpf_hide_unused_plugin_status', self::sanitize_status( $settings['wpf_hide_unused_plugin_status'] ?? array() ) );
+			$set_opt( 'wpf_hidden_tab_position', self::sanitize_tab_position( $settings['wpf_hidden_tab_position'] ?? 'after_active' ) );
+			$set_opt( 'wpf_menu_position', self::sanitize_menu_position( $settings['wpf_menu_position'] ?? 'top_level' ) );
+
+			$new_stealth   = ! empty( $settings['wpf_stealth_mode'] );
+			$new_lock      = ! empty( $settings['wpf_lock_protected_plugins'] );
+			$new_updates   = ! empty( $settings['wpf_hide_update_badges'] );
+			$new_hide_menu = ! empty( $settings['wpf_hide_plugins_menu'] );
+
+			$set_opt( 'wpf_stealth_mode', $new_stealth );
+			$set_opt( 'wpf_lock_protected_plugins', $new_lock );
+			$set_opt( 'wpf_hide_update_badges', $new_updates );
+			$set_opt( 'wpf_hide_plugins_menu', $new_hide_menu );
+
+			if ( ! $is_network ) {
+				$new_vis_mode = self::sanitize_visibility_mode( $settings['wpf_visibility_mode'] ?? 'all' );
+				$set_opt( 'wpf_visibility_mode', $new_vis_mode );
+				$set_opt( 'wpf_hidden_for_roles', self::sanitize_hidden_for_roles( $settings['wpf_hidden_for_roles'] ?? array() ) );
+				$set_opt( 'wpf_allowed_roles', self::sanitize_roles( $settings['wpf_allowed_roles'] ?? array() ) );
+
+				// Anti-lockout guard on import: never import foreign user IDs; always keep current admin whitelisted if hardening is enabled.
+				if ( $new_stealth || $new_lock || $new_hide_menu || 'non_whitelisted' === $new_vis_mode ) {
+					$current_uid = get_current_user_id();
+					$whitelisted = self::get_whitelisted_users();
+					if ( $current_uid > 0 && ! in_array( $current_uid, $whitelisted, true ) ) {
+						$whitelisted[] = $current_uid;
+						$set_opt( 'wpf_whitelisted_users', array_values( array_unique( $whitelisted ) ) );
+					}
+				}
+			}
+
+			$total_skipped = $skipped_selected + $skipped_notes;
+			if ( $total_skipped > 0 ) {
+				$message = sprintf(
+					/* translators: 1: number of matched plugins, 2: number of skipped uninstalled entries. */
+					__( 'Settings imported (%1$d installed plugins matched; %2$d entries for plugins not installed on this site were skipped).', 'wp-plugin-filter' ),
+					count( $clean_selected ),
+					$total_skipped
+				);
+			} else {
+				$message = __( 'Settings imported successfully.', 'wp-plugin-filter' );
+			}
+
+			wp_send_json_success(
+				array(
+					'message'      => $message,
+					'redirect_url' => self::get_settings_page_url(),
+				)
+			);
 		}
 
 		/**

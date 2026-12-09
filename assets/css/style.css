@@ -972,6 +972,38 @@
 	gap: 6px;
 }
 
+/* Export & Import JSON Bar */
+.wpf-settings-wrap .wpf-export-import-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 12px 14px;
+	border: 1px solid var(--wpf-border-light);
+	border-radius: 8px;
+	background: var(--wpf-bg-app);
+}
+
+.wpf-settings-wrap .wpf-import-controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+
+.wpf-settings-wrap .wpf-file-input {
+	max-width: 100%;
+	min-height: 44px;
+	padding: 8px 10px;
+	border: 1px solid var(--wpf-border-strong);
+	border-radius: 8px;
+	background: var(--wpf-bg-card);
+	color: var(--wpf-text-secondary);
+	font-size: 13px;
+}
+
 /* About & Support Tab */
 .wpf-settings-wrap .wpf-about-meta-grid {
 	display: grid;

@@ -518,6 +518,29 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 									<?php self::render_folder_checkboxes( $hide_unused_folders ); ?>
 								</div>
 							</div>
+
+							<?php if ( $can_manage_security ) : ?>
+								<div class="wpf-subsection">
+									<h3 class="wpf-subsection-title"><?php echo esc_html__( 'Export & Import Settings (JSON)', 'wp-plugin-filter' ); ?></h3>
+									<p class="wpf-card-desc">
+										<?php echo esc_html__( 'Export your plugin filter rules, custom tabs, and notes as JSON to reuse across client sites. On import, plugins not installed on the target site are skipped automatically and your admin account stays whitelisted.', 'wp-plugin-filter' ); ?>
+									</p>
+									<div class="wpf-export-import-bar">
+										<button type="button" id="wpf-export-btn" class="wpf-btn wpf-btn-secondary wpf-touch-btn">
+											<svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+											<span><?php echo esc_html__( 'Export JSON', 'wp-plugin-filter' ); ?></span>
+										</button>
+										<div class="wpf-import-controls">
+											<label for="wpf-import-file" class="screen-reader-text"><?php echo esc_html__( 'Select JSON settings file to import', 'wp-plugin-filter' ); ?></label>
+											<input type="file" id="wpf-import-file" class="wpf-file-input" accept=".json,application/json">
+											<button type="button" id="wpf-import-btn" class="wpf-btn wpf-btn-secondary wpf-touch-btn" disabled>
+												<svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+												<span><?php echo esc_html__( 'Import JSON', 'wp-plugin-filter' ); ?></span>
+											</button>
+										</div>
+									</div>
+								</div>
+							<?php endif; ?>
 						</section>
 
 						<!-- Tab 4: Agency Handoff, Visibility & Security -->
