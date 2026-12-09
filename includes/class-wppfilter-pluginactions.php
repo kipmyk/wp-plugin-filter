@@ -36,7 +36,8 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 			add_filter( 'handle_bulk_actions-plugins-network', array( $this, 'handle_bulk_actions' ), 10, 3 );
 			add_action( 'admin_init', array( $this, 'handle_individual_action' ) );
 			add_action( 'admin_init', array( $this, 'enforce_protected_plugin_locks' ), 1 );
-			add_filter( 'site_transient_update_plugins', array( $this, 'filter_update_plugins_transient' ) );
+			add_action( 'admin_menu', array( $this, 'adjust_restricted_update_badges' ), 999 );
+			add_action( 'load-plugins.php', array( $this, 'suppress_restricted_plugin_update_rows' ) );
 		}
 
 		/**
@@ -490,42 +491,65 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 		}
 
 		/**
-		 * Visually filter update badges for hidden plugins for restricted users only.
-		 * Does not disable real WordPress update checks or background auto-updates.
-		 *
-		 * @param mixed $transient The update_plugins site transient value.
-		 * @return mixed
+		 * Visually subtract hidden plugin update counts from the admin sidebar badge
+		 * for restricted users only (never hooks or alters WordPress update transients).
 		 */
-		public function filter_update_plugins_transient( $transient ) {
-			if ( ! is_admin() || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
-				return $transient;
-			}
+		public function adjust_restricted_update_badges() {
+			global $menu;
 
-			if ( ! is_object( $transient ) || empty( $transient->response ) || ! is_array( $transient->response ) ) {
-				return $transient;
-			}
-
-			if ( ! WPPFilter_AdminSettings::is_hide_update_badges_enabled() ) {
-				return $transient;
+			if ( ! is_array( $menu ) || ! WPPFilter_AdminSettings::is_hide_update_badges_enabled() ) {
+				return;
 			}
 
 			if ( ! WPPFilter_AdminSettings::is_user_restricted() ) {
-				return $transient;
+				return;
 			}
 
 			$hidden_plugins = WPPFilter_AdminSettings::get_hidden_plugins();
-			if ( empty( $hidden_plugins ) ) {
-				return $transient;
+			$hidden_updates = $this->count_hidden_plugin_updates( $hidden_plugins );
+			if ( $hidden_updates <= 0 ) {
+				return;
 			}
 
-			$filtered = clone $transient;
-			foreach ( $hidden_plugins as $plugin_file ) {
-				if ( isset( $filtered->response[ $plugin_file ] ) ) {
-					unset( $filtered->response[ $plugin_file ] );
+			$updates = get_site_transient( 'update_plugins' );
+			if ( ! is_object( $updates ) || empty( $updates->response ) || ! is_array( $updates->response ) ) {
+				return;
+			}
+
+			$remaining_updates = max( 0, count( $updates->response ) - $hidden_updates );
+
+			foreach ( $menu as $index => $item ) {
+				if ( isset( $item[2] ) && 'plugins.php' === $item[2] && isset( $item[0] ) ) {
+					$base_label = wp_strip_all_tags( preg_replace( '/<span\b[^>]*>.*?<\/span>/is', '', (string) $item[0] ) );
+					if ( $remaining_updates > 0 ) {
+						$badge = sprintf(
+							' <span class="update-plugins count-%1$d"><span class="plugin-count">%2$s</span></span>',
+							$remaining_updates,
+							number_format_i18n( $remaining_updates )
+						);
+						// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+						$menu[ $index ][0] = esc_html( trim( $base_label ) ) . $badge;
+					} else {
+						// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+						$menu[ $index ][0] = esc_html( trim( $base_label ) );
+					}
+					break;
 				}
 			}
+		}
 
-			return $filtered;
+		/**
+		 * Remove inline update-available rows for hidden plugins for restricted users.
+		 */
+		public function suppress_restricted_plugin_update_rows() {
+			if ( ! WPPFilter_AdminSettings::is_hide_update_badges_enabled() || ! WPPFilter_AdminSettings::is_user_restricted() ) {
+				return;
+			}
+
+			$hidden_plugins = WPPFilter_AdminSettings::get_hidden_plugins();
+			foreach ( $hidden_plugins as $plugin_file ) {
+				remove_action( 'after_plugin_row_' . $plugin_file, 'wp_plugin_update_row', 10 );
+			}
 		}
 
 		/**
