@@ -339,6 +339,7 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 				if ( ! in_array( $plugin_file, $hidden_plugins, true ) ) {
 					$hidden_plugins[] = $plugin_file;
 					WPPFilter_AdminSettings::update_option( 'wpf_plugins_to_hide', array_values( $hidden_plugins ) );
+					WPPFilter_ActivityLog::record( 'hidden', $plugin_file, '', WPPFilter_AdminSettings::is_network_mode() );
 				}
 			}
 
@@ -372,6 +373,7 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 			if ( in_array( $plugin_file, $hidden_plugins, true ) ) {
 				$hidden_plugins = array_values( array_diff( $hidden_plugins, array( $plugin_file ) ) );
 				WPPFilter_AdminSettings::update_option( 'wpf_plugins_to_hide', $hidden_plugins );
+				WPPFilter_ActivityLog::record( 'unhidden', $plugin_file, '', WPPFilter_AdminSettings::is_network_mode() );
 			}
 
 			$redirect = add_query_arg(
@@ -677,8 +679,13 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 			}
 
 			if ( 'hide-selected' === $doaction ) {
+				$newly_hidden   = array_diff( $valid_selection, $hidden_plugins );
 				$hidden_plugins = array_values( array_unique( array_merge( $hidden_plugins, $valid_selection ) ) );
 				WPPFilter_AdminSettings::update_option( 'wpf_plugins_to_hide', $hidden_plugins );
+
+				foreach ( $newly_hidden as $plugin_file ) {
+					WPPFilter_ActivityLog::record( 'hidden', $plugin_file, '', WPPFilter_AdminSettings::is_network_mode() );
+				}
 
 				return add_query_arg(
 					array(
@@ -690,8 +697,13 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 			}
 
 			if ( 'unhide-selected' === $doaction ) {
+				$newly_unhidden = array_intersect( $valid_selection, $hidden_plugins );
 				$hidden_plugins = array_values( array_diff( $hidden_plugins, $valid_selection ) );
 				WPPFilter_AdminSettings::update_option( 'wpf_plugins_to_hide', $hidden_plugins );
+
+				foreach ( $newly_unhidden as $plugin_file ) {
+					WPPFilter_ActivityLog::record( 'unhidden', $plugin_file, '', WPPFilter_AdminSettings::is_network_mode() );
+				}
 
 				return add_query_arg(
 					'bulk_unhidden_plugins',

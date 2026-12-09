@@ -175,6 +175,7 @@ if ( ! class_exists( 'WPPFilter_CLI' ) ) {
 
 			$hidden[] = $basename;
 			$this->save_stored_hidden( $hidden, $network );
+			WPPFilter_ActivityLog::record( 'hidden', $basename, '', $network );
 
 			/* translators: %s: plugin basename. */
 			WP_CLI::success( sprintf( __( 'Hidden plugin: %s', 'wp-plugin-filter' ), $basename ) );
@@ -213,6 +214,7 @@ if ( ! class_exists( 'WPPFilter_CLI' ) ) {
 
 			$hidden = array_values( array_diff( $hidden, array( $target ) ) );
 			$this->save_stored_hidden( $hidden, $network );
+			WPPFilter_ActivityLog::record( 'unhidden', $target, '', $network );
 
 			/* translators: %s: plugin basename. */
 			WP_CLI::success( sprintf( __( 'Unhidden plugin: %s', 'wp-plugin-filter' ), $target ) );
@@ -244,6 +246,66 @@ if ( ! class_exists( 'WPPFilter_CLI' ) ) {
 
 			$this->save_stored_hidden( array(), $network );
 			WP_CLI::success( __( 'All hidden plugins have been reset.', 'wp-plugin-filter' ) );
+		}
+
+		/**
+		 * Show the plugin activity and revision log.
+		 *
+		 * ## OPTIONS
+		 *
+		 * [--limit=<number>]
+		 * : Maximum number of entries to display.
+		 * ---
+		 * default: 25
+		 * ---
+		 *
+		 * [--network]
+		 * : Show network-level activity log on Multisite.
+		 *
+		 * [--format=<format>]
+		 * : Render output in a particular format.
+		 * ---
+		 * default: table
+		 * options:
+		 *   - table
+		 *   - json
+		 *   - csv
+		 *   - yaml
+		 * ---
+		 *
+		 * ## EXAMPLES
+		 *
+		 *     wp plugin-filter log
+		 *     wp plugin-filter log --limit=50 --format=json
+		 *
+		 * @param array $args       Positional arguments.
+		 * @param array $assoc_args Associative arguments.
+		 */
+		public function log( $args, $assoc_args ) {
+			unset( $args );
+
+			$network = ! empty( $assoc_args['network'] );
+			$limit   = isset( $assoc_args['limit'] ) ? absint( $assoc_args['limit'] ) : 25;
+			$format  = isset( $assoc_args['format'] ) ? sanitize_key( $assoc_args['format'] ) : 'table';
+			$entries = WPPFilter_ActivityLog::get_entries( $limit, $network );
+
+			if ( empty( $entries ) ) {
+				WP_CLI::log( __( 'No plugin activity events recorded yet.', 'wp-plugin-filter' ) );
+				return;
+			}
+
+			$rows = array();
+			foreach ( $entries as $entry ) {
+				$rows[] = array(
+					'date'   => gmdate( 'Y-m-d H:i:s', (int) $entry['timestamp'] ) . ' UTC',
+					'user'   => isset( $entry['user_login'] ) ? $entry['user_login'] : '',
+					'action' => isset( $entry['action'] ) ? $entry['action'] : '',
+					'plugin' => isset( $entry['plugin_name'] ) ? $entry['plugin_name'] : $entry['plugin'],
+					'slug'   => isset( $entry['plugin'] ) ? $entry['plugin'] : '',
+				);
+			}
+
+			WP_CLI\Utils\format_items( $format, $rows, array( 'date', 'user', 'action', 'plugin', 'slug' ) );
 		}
 	}
 

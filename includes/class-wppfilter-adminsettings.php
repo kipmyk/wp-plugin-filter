@@ -48,6 +48,7 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 			add_action( 'network_admin_edit_wpf_save_network_settings', array( $this, 'handle_network_settings_save' ) );
 			add_filter( 'option_page_capability_wpf_custom_plugin_filter_group', array( $this, 'filter_option_page_capability' ) );
 
+			new WPPFilter_ActivityLog();
 			new WPPFilter_PluginActions();
 
 			add_filter(
@@ -812,6 +813,41 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 		}
 
 		/**
+		 * Return only editable roles that have at least one plugin-management capability.
+		 *
+		 * Excludes Author, Contributor, Subscriber, and default Editor unless
+		 * explicitly granted plugin install/activate/edit/update/delete capabilities.
+		 *
+		 * @return array
+		 */
+		public static function get_plugin_capable_roles() {
+			$editable_roles = get_editable_roles();
+			$plugin_caps    = array(
+				'activate_plugins',
+				'install_plugins',
+				'edit_plugins',
+				'update_plugins',
+				'delete_plugins',
+			);
+
+			$capable_roles = array();
+			foreach ( $editable_roles as $role_key => $role_data ) {
+				$caps = isset( $role_data['capabilities'] ) && is_array( $role_data['capabilities'] )
+					? $role_data['capabilities']
+					: array();
+
+				foreach ( $plugin_caps as $cap ) {
+					if ( ! empty( $caps[ $cap ] ) ) {
+						$capable_roles[ $role_key ] = $role_data;
+						break;
+					}
+				}
+			}
+
+			return $capable_roles;
+		}
+
+		/**
 		 * Sanitize the allowed roles for managing plugin filters.
 		 *
 		 * @param mixed $roles The selected roles.
@@ -826,8 +862,7 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 				return array();
 			}
 
-			$editable_roles = get_editable_roles();
-			$allowed_roles  = array_keys( $editable_roles );
+			$allowed_roles  = array_keys( self::get_plugin_capable_roles() );
 			$selected_roles = array();
 
 			foreach ( $roles as $role ) {
@@ -920,9 +955,8 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 				return array();
 			}
 
-			$editable_roles = get_editable_roles();
-			$allowed_roles  = array_keys( $editable_roles );
-			$selected       = array();
+			$allowed_roles = array_keys( self::get_plugin_capable_roles() );
+			$selected      = array();
 
 			foreach ( $roles as $role ) {
 				$role = sanitize_text_field( (string) $role );

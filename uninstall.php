@@ -24,6 +24,7 @@ $wppfilter_options = array(
 	'wpf_hide_update_badges',
 	'wpf_menu_position',
 	'wpf_plugin_groups',
+	'wpf_activity_log',
 );
 
 foreach ( $wppfilter_options as $wppfilter_option ) {

@@ -27,6 +27,7 @@ define( 'WPPFILTER_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WPPFILTER_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
 // Include necessary files.
+require_once WPPFILTER_PLUGIN_DIR . 'includes/class-wppfilter-activitylog.php';
 require_once WPPFILTER_PLUGIN_DIR . 'includes/class-wppfilter-adminsettings.php';
 require_once WPPFILTER_PLUGIN_DIR . 'includes/class-wppfilter-settingspage.php';
 require_once WPPFILTER_PLUGIN_DIR . 'includes/class-wppfilter-pluginactions.php';
@@ -69,22 +70,25 @@ function wppfilter_enqueue_scripts( $hook_suffix ) {
 			'wppfilter-script',
 			'wppfilterL10n',
 			array(
-				'confirmResetTitle'    => __( 'Clear Selected Plugins?', 'wp-plugin-filter' ),
-				'confirmResetMessage'  => __( 'This will uncheck all currently selected plugins. Click Save Settings afterward to apply the change.', 'wp-plugin-filter' ),
-				'confirmResetAction'   => __( 'Clear Selection', 'wp-plugin-filter' ),
-				'confirmDeleteGroup'   => __( 'Remove this custom plugin group?', 'wp-plugin-filter' ),
-				'confirmDeleteMessage' => __( 'The plugins in this group will not be deactivated or deleted—only the custom tab will be removed.', 'wp-plugin-filter' ),
-				'confirmDeleteAction'  => __( 'Remove Group', 'wp-plugin-filter' ),
-				'cancel'               => __( 'Cancel', 'wp-plugin-filter' ),
-				'inactiveSelected'     => __( 'All inactive plugins have been selected. Click Save Settings to apply.', 'wp-plugin-filter' ),
-				'noInactiveFound'      => __( 'No inactive plugins found.', 'wp-plugin-filter' ),
-				'hiddenReset'          => __( 'All hidden plugins have been unchecked. Click Save Settings to apply.', 'wp-plugin-filter' ),
-				'groupAdded'           => __( 'Custom group added. Select its plugins and click Save Settings.', 'wp-plugin-filter' ),
-				'groupRemoved'         => __( 'Custom group removed. Click Save Settings to apply.', 'wp-plugin-filter' ),
-				'groupNameRequired'    => __( 'Please enter a group name first.', 'wp-plugin-filter' ),
-				'groupExists'          => __( 'A group with that name already exists.', 'wp-plugin-filter' ),
-				'noPluginsMatch'       => __( 'No plugins match the current search or filter.', 'wp-plugin-filter' ),
-				'removeGroupLabel'     => __( 'Remove', 'wp-plugin-filter' ),
+				'confirmResetTitle'      => __( 'Clear Selected Plugins?', 'wp-plugin-filter' ),
+				'confirmResetMessage'    => __( 'This will uncheck all currently selected plugins. Click Save Settings afterward to apply the change.', 'wp-plugin-filter' ),
+				'confirmResetAction'     => __( 'Clear Selection', 'wp-plugin-filter' ),
+				'confirmDeleteGroup'     => __( 'Remove this custom plugin group?', 'wp-plugin-filter' ),
+				'confirmDeleteMessage'   => __( 'The plugins in this group will not be deactivated or deleted—only the custom tab will be removed.', 'wp-plugin-filter' ),
+				'confirmDeleteAction'    => __( 'Remove Group', 'wp-plugin-filter' ),
+				'confirmClearLogTitle'   => __( 'Clear Activity Log?', 'wp-plugin-filter' ),
+				'confirmClearLogMessage' => __( 'This will permanently delete all recorded plugin install, activation, deactivation, deletion, and visibility events.', 'wp-plugin-filter' ),
+				'confirmClearLogAction'  => __( 'Clear Log', 'wp-plugin-filter' ),
+				'cancel'                 => __( 'Cancel', 'wp-plugin-filter' ),
+				'inactiveSelected'       => __( 'All inactive plugins have been selected. Click Save Settings to apply.', 'wp-plugin-filter' ),
+				'noInactiveFound'        => __( 'No inactive plugins found.', 'wp-plugin-filter' ),
+				'hiddenReset'            => __( 'All hidden plugins have been unchecked. Click Save Settings to apply.', 'wp-plugin-filter' ),
+				'groupAdded'             => __( 'Custom group added. Select its plugins and click Save Settings.', 'wp-plugin-filter' ),
+				'groupRemoved'           => __( 'Custom group removed. Click Save Settings to apply.', 'wp-plugin-filter' ),
+				'groupNameRequired'      => __( 'Please enter a group name first.', 'wp-plugin-filter' ),
+				'groupExists'            => __( 'A group with that name already exists.', 'wp-plugin-filter' ),
+				'noPluginsMatch'         => __( 'No plugins match the current search or filter.', 'wp-plugin-filter' ),
+				'removeGroupLabel'       => __( 'Remove', 'wp-plugin-filter' ),
 			)
 		);
 		return;
