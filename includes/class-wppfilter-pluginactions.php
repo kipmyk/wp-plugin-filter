@@ -181,10 +181,13 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 				}
 			}
 
-			// Hide selected unused default status groups.
+			// Hide selected unused default status groups (keep the active tab visible).
 			$hide_unused_folders = (array) WPPFilter_AdminSettings::get_option( 'wpf_hide_unused_plugin_status', array() );
 			if ( ! empty( $hide_unused_folders ) ) {
 				foreach ( $hide_unused_folders as $folder ) {
+					if ( $folder === $current_status ) {
+						continue;
+					}
 					if ( isset( $views[ $folder ] ) ) {
 						unset( $views[ $folder ] );
 					}
@@ -344,10 +347,8 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 			}
 
 			$redirect = add_query_arg(
-				array(
-					'plugin_status'     => 'hidden',
-					'bulk_hide_plugins' => 1,
-				),
+				'bulk_hide_plugins',
+				1,
 				WPPFilter_AdminSettings::get_plugins_page_url()
 			);
 
@@ -688,10 +689,8 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 				}
 
 				return add_query_arg(
-					array(
-						'plugin_status'     => 'hidden',
-						'bulk_hide_plugins' => count( $valid_selection ),
-					),
+					'bulk_hide_plugins',
+					count( $valid_selection ),
 					$plugins_url
 				);
 			}
