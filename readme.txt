@@ -91,8 +91,11 @@ No. WP Plugin Filter has zero frontend overhead—its CSS and JS load exclusivel
 
 == Screenshots ==
 
-1. WP Plugin Filter tabbed settings page with live search, status filter pills, custom plugin groups, agency handoff controls, and activity log.
-2. Plugins list displaying the Visible tab, Hidden tab with update indicator, and custom plugin group tabs.
+1. Hidden Plugins tab with live search, status filter pills, version badges, and one-click Unhide All.
+2. Custom Tabs tab for organizing large plugin lists into custom groups on the Plugins screen.
+3. Display & Menu tab to configure Hidden tab position, admin menu placement, and unused status links.
+4. Access & Security tab with role/user visibility, whitelisted primary admins, Stealth Mode, and plugin locking.
+5. Plugin Activity & Revision Log tracking plugin installs, activations, deactivations, deletions, and visibility changes.
 
 == Changelog ==
 
