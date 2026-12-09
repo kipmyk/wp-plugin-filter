@@ -176,7 +176,6 @@ class WPPluginFilterAdmin {
 		}
 
 		this.isSaving = true;
-		const startTime = performance.now();
 
 		this.saveButtons.forEach((btn) => {
 			btn.disabled = true;
@@ -205,7 +204,6 @@ class WPPluginFilterAdmin {
 			});
 
 			const result = await response.json();
-			const elapsedMs = Math.max(1, Math.round(performance.now() - startTime));
 
 			if (!response.ok || !result || !result.success) {
 				const errMsg = (result && result.data && result.data.message)
@@ -235,7 +233,7 @@ class WPPluginFilterAdmin {
 				});
 			}
 
-			const baseMsg = `${data.message || this.l10n.saved || 'Settings saved'} (${elapsedMs}ms)`;
+			const baseMsg = data.message || this.l10n.saved || 'Settings saved.';
 			const fullMsg = data.notice ? `${baseMsg} — ${data.notice}` : baseMsg;
 			this.showToast(fullMsg, 'success');
 
