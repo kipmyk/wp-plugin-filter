@@ -65,6 +65,7 @@ if ( ! class_exists( 'WPPFilter_ActivityLog' ) ) {
 			add_action( 'deleted_plugin', array( $this, 'on_deleted_plugin' ), 10, 2 );
 			add_action( 'admin_post_wpf_clear_activity_log', array( $this, 'handle_clear_log_request' ) );
 			add_action( 'network_admin_edit_wpf_clear_activity_log', array( $this, 'handle_clear_log_request' ) );
+			add_action( 'wp_ajax_wpf_clear_activity_log', array( $this, 'ajax_clear_log' ) );
 		}
 
 		/**
@@ -301,6 +302,34 @@ if ( ! class_exists( 'WPPFilter_ActivityLog' ) ) {
 			$redirect = add_query_arg( 'wpf_log_cleared', '1', WPPFilter_AdminSettings::get_settings_page_url() );
 			wp_safe_redirect( $redirect );
 			exit;
+		}
+
+		/**
+		 * Handle AJAX request to clear the plugin activity log without page reload.
+		 */
+		public function ajax_clear_log() {
+			check_ajax_referer( 'wpf_clear_activity_log', 'wpf_log_nonce' );
+
+			$is_network = ! empty( $_POST['wpf_is_network'] ) && is_multisite();
+			$allowed    = $is_network
+				? current_user_can( 'manage_network_options' )
+				: WPPFilter_AdminSettings::can_manage_security_settings();
+
+			if ( ! $allowed ) {
+				wp_send_json_error(
+					array( 'message' => __( 'You do not have sufficient permissions to clear the activity log.', 'wp-plugin-filter' ) ),
+					403
+				);
+			}
+
+			self::clear( $is_network );
+
+			wp_send_json_success(
+				array(
+					'message' => __( 'Plugin activity log cleared.', 'wp-plugin-filter' ),
+					'empty'   => __( 'No plugin activity recorded yet. Future installs, activations, deactivations, deletions, and visibility changes will appear here.', 'wp-plugin-filter' ),
+				)
+			);
 		}
 	}
 }

@@ -114,7 +114,7 @@ class WPPluginFilterAdmin {
 			});
 		});
 
-		// Resolve initial tab from query param or URL hash.
+		// Resolve initial tab from query param or URL hash, then clean one-shot notice params.
 		const params = new URLSearchParams(window.location.search);
 		let initialTab = 'plugins';
 		if (params.get('wpf_log_cleared') === '1') {
@@ -123,7 +123,21 @@ class WPPluginFilterAdmin {
 			initialTab = window.location.hash.replace('#tab-', '');
 		}
 
+		let urlCleaned = false;
+		['wpf_log_cleared', 'wpf_all_hidden', 'wpf_updated'].forEach((key) => {
+			if (params.has(key)) {
+				params.delete(key);
+				urlCleaned = true;
+			}
+		});
+
 		this.activateTab(initialTab, false);
+
+		if (urlCleaned && window.history && typeof window.history.replaceState === 'function') {
+			const cleanQuery = params.toString();
+			const cleanUrl = `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}#tab-${initialTab}`;
+			window.history.replaceState(null, '', cleanUrl);
+		}
 	}
 
 	activateTab(tabKey, updateHash) {
@@ -654,10 +668,93 @@ class WPPluginFilterAdmin {
 					message: this.l10n.confirmClearLogMessage || 'This will permanently delete all recorded plugin events.',
 					confirmLabel: this.l10n.confirmClearLogAction || 'Clear Log',
 					onConfirm: () => {
-						this.clearLogForm.submit();
+						this.clearActivityLogAjax();
 					},
 				});
 			});
+		}
+	}
+
+	async clearActivityLogAjax() {
+		if (!this.clearLogForm || !this.l10n.ajaxUrl) {
+			if (this.clearLogForm) {
+				this.clearLogForm.submit();
+			}
+			return;
+		}
+
+		if (this.clearLogBtn) {
+			this.clearLogBtn.disabled = true;
+		}
+
+		const formData = new FormData(this.clearLogForm);
+		formData.set('action', 'wpf_clear_activity_log');
+		if (this.l10n.isNetwork) {
+			formData.set('wpf_is_network', '1');
+		}
+
+		const controller = new AbortController();
+		const timeoutId = window.setTimeout(() => controller.abort(), 15000);
+
+		try {
+			const response = await window.fetch(this.l10n.ajaxUrl, {
+				method: 'POST',
+				body: formData,
+				credentials: 'same-origin',
+				signal: controller.signal,
+			});
+
+			const result = await response.json();
+			if (!response.ok || !result || !result.success) {
+				const errMsg = (result && result.data && result.data.message)
+					? result.data.message
+					: (this.l10n.saveError || 'Could not clear activity log.');
+				this.showToast(errMsg, 'warning');
+				if (this.clearLogBtn) {
+					this.clearLogBtn.disabled = false;
+				}
+				return;
+			}
+
+			const panel = document.getElementById('wpf-panel-activity');
+			if (panel) {
+				const filters = panel.querySelector('.wpf-log-filters');
+				const tableWrap = panel.querySelector('.wpf-table-container');
+				if (filters) {
+					filters.remove();
+				}
+				if (tableWrap) {
+					tableWrap.remove();
+				}
+				if (this.emptyLogFilterEl) {
+					this.emptyLogFilterEl.remove();
+				}
+				this.clearLogForm.remove();
+
+				const emptyMsg = document.createElement('p');
+				emptyMsg.className = 'wpf-empty-state';
+				emptyMsg.textContent = (result.data && result.data.empty)
+					? result.data.empty
+					: 'No plugin activity recorded yet.';
+				panel.appendChild(emptyMsg);
+			}
+
+			const tabCount = document.querySelector('#wpf-tab-btn-activity .wpf-tab-count');
+			if (tabCount) {
+				tabCount.remove();
+			}
+
+			this.showToast(
+				(result.data && result.data.message) ? result.data.message : 'Plugin activity log cleared.',
+				'success'
+			);
+		} catch (error) {
+			this.showToast(this.l10n.saveError || 'Could not clear activity log.', 'warning');
+			if (this.clearLogBtn) {
+				this.clearLogBtn.disabled = false;
+			}
+		} finally {
+			window.clearTimeout(timeoutId);
 		}
 	}
 }
