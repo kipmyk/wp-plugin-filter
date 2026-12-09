@@ -142,7 +142,8 @@
 
 .wpf-settings-wrap .wpf-meta-pill[hidden],
 .wpf-settings-wrap .wpf-pill[hidden],
-.wpf-settings-wrap .wpf-muted[hidden] {
+.wpf-settings-wrap .wpf-muted[hidden],
+.wpf-settings-wrap .wpf-touch-btn[hidden] {
 	display: none;
 }
 

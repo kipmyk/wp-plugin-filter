@@ -314,8 +314,8 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 											?>
 										</button>
 									<?php endif; ?>
-									<button type="button" id="wpf-preset-reset-hidden" class="button button-secondary wpf-touch-btn" <?php disabled( empty( $plugins_to_hide ) ); ?>>
-										<?php echo esc_html__( 'Clear Selection', 'wp-plugin-filter' ); ?>
+									<button type="button" id="wpf-preset-reset-hidden" class="button button-secondary wpf-touch-btn" <?php echo empty( $plugins_to_hide ) ? 'hidden' : ''; ?>>
+										<?php echo esc_html__( 'Unhide All', 'wp-plugin-filter' ); ?>
 									</button>
 								</div>
 							</div>

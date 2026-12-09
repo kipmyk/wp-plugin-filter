@@ -13,6 +13,7 @@ class WPPluginFilterAdmin {
 		this.activeViewTitle = document.getElementById('wpf-active-view-title');
 		this.activeViewSubtitle = document.getElementById('wpf-active-view-subtitle');
 		this.submitBar = document.getElementById('wpf-submit-bar');
+		this.settingsForm = document.getElementById('wpf-settings-form');
 
 		// Plugin list & filters
 		this.searchInput = document.getElementById('wpf-plugin-search');
@@ -321,7 +322,7 @@ class WPPluginFilterAdmin {
 			this.visibleFooterEl.hidden = visibleCount === 0;
 		}
 		if (this.resetHiddenBtn) {
-			this.resetHiddenBtn.disabled = count === 0;
+			this.resetHiddenBtn.hidden = count === 0;
 		}
 	}
 
@@ -377,17 +378,18 @@ class WPPluginFilterAdmin {
 		if (this.resetHiddenBtn) {
 			this.resetHiddenBtn.addEventListener('click', () => {
 				this.openConfirmDialog({
-					title: this.l10n.confirmResetTitle || 'Clear Selected Plugins?',
-					message: this.l10n.confirmResetMessage || 'This will uncheck all selected plugins.',
-					confirmLabel: this.l10n.confirmResetAction || 'Clear Selection',
+					title: this.l10n.confirmResetTitle || 'Unhide All Plugins?',
+					message: this.l10n.confirmResetMessage || 'This will unhide all plugins and save your settings immediately.',
+					confirmLabel: this.l10n.confirmResetAction || 'Unhide All',
 					onConfirm: () => {
 						this.pluginCheckboxes.forEach((cb) => {
 							cb.checked = false;
 						});
 						this.updateHiddenCount();
 						this.updateSelectAllState();
-						this.applyFilters();
-						this.showToast(this.l10n.hiddenReset || 'All hidden plugins unchecked.', 'success');
+						if (this.settingsForm) {
+							this.settingsForm.submit();
+						}
 					},
 				});
 			});
