@@ -1,49 +1,395 @@
-class PluginFilter {
+/**
+ * WP Plugin Filter - Vanilla ES6+ Settings Controller (v1.4.0)
+ * Zero jQuery, zero native browser popups (alert/confirm/prompt).
+ */
+class WPPluginFilterAdmin {
 
-    constructor() {
-        // Plugin-related elements
-        this.toggleSelectAll = document.getElementById('toggle_select_all');
-        this.checkboxes = document.querySelectorAll('input[name="wpf_plugins_to_hide[]"]');
+	constructor() {
+		this.l10n = window.wppfilterL10n || {};
 
-        // Folder-related elements
-        this.toggleSelectAllFolders = document.getElementById('toggle_select_all_folders');
-        this.folderCheckboxes = document.querySelectorAll('input[name="wpf_hide_unused_plugin_status[]"]');
+		// Plugin list & filters
+		this.searchInput = document.getElementById('wpf-plugin-search');
+		this.filterPills = Array.from(document.querySelectorAll('.wpf-pill'));
+		this.pluginItems = Array.from(document.querySelectorAll('.wpf-plugin-item'));
+		this.pluginCheckboxes = Array.from(document.querySelectorAll('input[name="wpf_plugins_to_hide[]"]'));
+		this.toggleSelectAll = document.getElementById('toggle_select_all');
+		this.emptySearchEl = document.getElementById('wpf-empty-search');
+		this.hiddenCountEl = document.querySelector('[data-count-for="hidden"]');
+		this.activeFilter = 'all';
 
-        // Initialize event listeners
-        this.init();
-    }
+		// Presets
+		this.hideInactiveBtn = document.getElementById('wpf-preset-hide-inactive');
+		this.resetHiddenBtn = document.getElementById('wpf-preset-reset-hidden');
 
-    init() {
-        // Initialize for plugins
-        if (this.toggleSelectAll) {
-            this.updateToggleSelectAllState(this.checkboxes, this.toggleSelectAll);
-            this.toggleSelectAll.addEventListener('change', () => this.toggleAllCheckboxes(this.checkboxes, this.toggleSelectAll));
-            this.checkboxes.forEach(checkbox => {
-                checkbox.addEventListener('change', () => this.updateToggleSelectAllState(this.checkboxes, this.toggleSelectAll));
-            });
-        }
+		// Folder status toggles
+		this.toggleSelectAllFolders = document.getElementById('toggle_select_all_folders');
+		this.folderCheckboxes = Array.from(document.querySelectorAll('input[name="wpf_hide_unused_plugin_status[]"]'));
 
-        // Initialize for folders
-        if (this.toggleSelectAllFolders) {
-            this.updateToggleSelectAllState(this.folderCheckboxes, this.toggleSelectAllFolders);
-            this.toggleSelectAllFolders.addEventListener('change', () => this.toggleAllCheckboxes(this.folderCheckboxes, this.toggleSelectAllFolders));
-            this.folderCheckboxes.forEach(checkbox => {
-                checkbox.addEventListener('change', () => this.updateToggleSelectAllState(this.folderCheckboxes, this.toggleSelectAllFolders));
-            });
-        }
-    }
+		// Visibility mode conditional UI
+		this.visibilitySelect = document.getElementById('wpf_visibility_mode');
+		this.hiddenRolesWrap = document.getElementById('wpf-hidden-roles-wrap');
 
-    updateToggleSelectAllState(checkboxes, toggleSelectAll) {
-        const allChecked = Array.from(checkboxes).every(checkbox => checkbox.checked);
-        toggleSelectAll.checked = allChecked;
-    }
+		// Custom plugin groups
+		this.newGroupInput = document.getElementById('wpf-new-group-name');
+		this.addGroupBtn = document.getElementById('wpf-add-group-btn');
+		this.groupsContainer = document.getElementById('wpf-groups-container');
+		this.groupTemplate = document.getElementById('wpf-group-template');
 
-    toggleAllCheckboxes(checkboxes, toggleSelectAll) {
-        const isChecked = toggleSelectAll.checked;
-        checkboxes.forEach(checkbox => checkbox.checked = isChecked);
-    }
+		// Inline toast & confirmation modal
+		this.toastEl = document.getElementById('wpf-status-toast');
+		this.toastTimer = null;
+		this.dialog = document.getElementById('wpf-confirm-dialog');
+		this.dialogTitle = document.getElementById('wpf-dialog-title');
+		this.dialogMessage = document.getElementById('wpf-dialog-message');
+		this.dialogCancel = document.getElementById('wpf-dialog-cancel');
+		this.dialogConfirm = document.getElementById('wpf-dialog-confirm');
+		this.pendingConfirmCallback = null;
+
+		this.init();
+	}
+
+	init() {
+		this.bindPluginFiltering();
+		this.bindPresets();
+		this.bindFolderToggles();
+		this.bindVisibilityMode();
+		this.bindCustomGroups();
+		this.bindDialog();
+		this.updateHiddenCount();
+		this.updateSelectAllState();
+	}
+
+	showToast(message, variant = 'info') {
+		if (!this.toastEl || !message) {
+			return;
+		}
+
+		this.toastEl.textContent = message;
+		this.toastEl.classList.remove('is-warning', 'is-success');
+		if (variant === 'warning' || variant === 'success') {
+			this.toastEl.classList.add(`is-${variant}`);
+		}
+		this.toastEl.hidden = false;
+
+		if (this.toastTimer) {
+			window.clearTimeout(this.toastTimer);
+		}
+		this.toastTimer = window.setTimeout(() => {
+			this.toastEl.hidden = true;
+		}, 5000);
+	}
+
+	openConfirmDialog({ title, message, confirmLabel, onConfirm }) {
+		if (!this.dialog || typeof this.dialog.showModal !== 'function') {
+			onConfirm();
+			return;
+		}
+
+		this.dialogTitle.textContent = title;
+		this.dialogMessage.textContent = message;
+		this.dialogConfirm.textContent = confirmLabel;
+		this.pendingConfirmCallback = onConfirm;
+		this.dialog.showModal();
+		this.dialogCancel.focus();
+	}
+
+	bindDialog() {
+		if (!this.dialog) {
+			return;
+		}
+
+		this.dialogCancel.addEventListener('click', () => {
+			this.pendingConfirmCallback = null;
+			this.dialog.close();
+		});
+
+		this.dialogConfirm.addEventListener('click', () => {
+			const cb = this.pendingConfirmCallback;
+			this.pendingConfirmCallback = null;
+			this.dialog.close();
+			if (typeof cb === 'function') {
+				cb();
+			}
+		});
+
+		// Backdrop click light dismiss.
+		this.dialog.addEventListener('click', (event) => {
+			if (event.target === this.dialog) {
+				this.pendingConfirmCallback = null;
+				this.dialog.close();
+			}
+		});
+	}
+
+	bindPluginFiltering() {
+		if (this.searchInput) {
+			this.searchInput.addEventListener('input', () => this.applyFilters());
+		}
+
+		this.filterPills.forEach((pill) => {
+			pill.addEventListener('click', () => {
+				this.activeFilter = pill.dataset.filter || 'all';
+				this.filterPills.forEach((btn) => btn.classList.toggle('is-active', btn === pill));
+				this.applyFilters();
+			});
+		});
+
+		if (this.toggleSelectAll) {
+			this.toggleSelectAll.addEventListener('change', () => {
+				const shouldCheck = this.toggleSelectAll.checked;
+				this.getVisibleCheckboxes().forEach((cb) => {
+					cb.checked = shouldCheck;
+				});
+				this.updateHiddenCount();
+				if (this.activeFilter === 'hidden') {
+					this.applyFilters();
+				}
+			});
+		}
+
+		this.pluginCheckboxes.forEach((cb) => {
+			cb.addEventListener('change', () => {
+				this.updateHiddenCount();
+				this.updateSelectAllState();
+				if (this.activeFilter === 'hidden') {
+					this.applyFilters();
+				}
+			});
+		});
+	}
+
+	getVisibleCheckboxes() {
+		return this.pluginItems
+			.filter((item) => !item.hidden)
+			.map((item) => item.querySelector('input[type="checkbox"]'))
+			.filter(Boolean);
+	}
+
+	applyFilters() {
+		const query = this.searchInput ? this.searchInput.value.trim().toLowerCase() : '';
+		let visibleCount = 0;
+
+		this.pluginItems.forEach((item) => {
+			const name = item.dataset.pluginName || '';
+			const status = item.dataset.status || 'inactive';
+			const checkbox = item.querySelector('input[type="checkbox"]');
+			const isChecked = checkbox ? checkbox.checked : false;
+
+			const matchesQuery = query === '' || name.includes(query);
+			let matchesFilter = true;
+
+			if (this.activeFilter === 'active') {
+				matchesFilter = status === 'active';
+			} else if (this.activeFilter === 'inactive') {
+				matchesFilter = status === 'inactive';
+			} else if (this.activeFilter === 'hidden') {
+				matchesFilter = isChecked;
+			}
+
+			const visible = matchesQuery && matchesFilter;
+			item.hidden = !visible;
+			if (visible) {
+				visibleCount += 1;
+			}
+		});
+
+		if (this.emptySearchEl) {
+			this.emptySearchEl.hidden = visibleCount > 0;
+		}
+
+		this.updateSelectAllState();
+	}
+
+	updateHiddenCount() {
+		if (!this.hiddenCountEl) {
+			return;
+		}
+		const count = this.pluginCheckboxes.filter((cb) => cb.checked).length;
+		this.hiddenCountEl.textContent = String(count);
+	}
+
+	updateSelectAllState() {
+		if (!this.toggleSelectAll) {
+			return;
+		}
+		const visible = this.getVisibleCheckboxes();
+		this.toggleSelectAll.checked = visible.length > 0 && visible.every((cb) => cb.checked);
+	}
+
+	bindPresets() {
+		if (this.hideInactiveBtn) {
+			this.hideInactiveBtn.addEventListener('click', () => {
+				let changed = 0;
+				this.pluginItems.forEach((item) => {
+					if (item.dataset.status === 'inactive') {
+						const cb = item.querySelector('input[type="checkbox"]');
+						if (cb) {
+							cb.checked = true;
+							changed += 1;
+						}
+					}
+				});
+
+				this.updateHiddenCount();
+				this.updateSelectAllState();
+				if (this.activeFilter === 'hidden') {
+					this.applyFilters();
+				}
+
+				if (changed > 0) {
+					this.showToast(this.l10n.inactiveSelected || 'Inactive plugins selected.', 'success');
+				} else {
+					this.showToast(this.l10n.noInactiveFound || 'No inactive plugins found.', 'warning');
+				}
+			});
+		}
+
+		if (this.resetHiddenBtn) {
+			this.resetHiddenBtn.addEventListener('click', () => {
+				this.openConfirmDialog({
+					title: this.l10n.confirmResetTitle || 'Reset Hidden Plugins?',
+					message: this.l10n.confirmResetMessage || 'This will uncheck all hidden plugins.',
+					confirmLabel: this.l10n.confirmResetAction || 'Reset Hidden',
+					onConfirm: () => {
+						this.pluginCheckboxes.forEach((cb) => {
+							cb.checked = false;
+						});
+						this.updateHiddenCount();
+						this.updateSelectAllState();
+						this.applyFilters();
+						this.showToast(this.l10n.hiddenReset || 'All hidden plugins unchecked.', 'success');
+					},
+				});
+			});
+		}
+	}
+
+	bindFolderToggles() {
+		if (!this.toggleSelectAllFolders || this.folderCheckboxes.length === 0) {
+			return;
+		}
+
+		const syncState = () => {
+			this.toggleSelectAllFolders.checked = this.folderCheckboxes.every((cb) => cb.checked);
+		};
+
+		syncState();
+		this.toggleSelectAllFolders.addEventListener('change', () => {
+			const checked = this.toggleSelectAllFolders.checked;
+			this.folderCheckboxes.forEach((cb) => {
+				cb.checked = checked;
+			});
+		});
+
+		this.folderCheckboxes.forEach((cb) => {
+			cb.addEventListener('change', syncState);
+		});
+	}
+
+	bindVisibilityMode() {
+		if (!this.visibilitySelect || !this.hiddenRolesWrap) {
+			return;
+		}
+
+		const updateVisibility = () => {
+			this.hiddenRolesWrap.hidden = this.visibilitySelect.value !== 'specific_roles';
+		};
+
+		updateVisibility();
+		this.visibilitySelect.addEventListener('change', updateVisibility);
+	}
+
+	slugify(text) {
+		return text
+			.toLowerCase()
+			.trim()
+			.replace(/[^a-z0-9]+/g, '-')
+			.replace(/^-+|-+$/g, '');
+	}
+
+	bindCustomGroups() {
+		if (!this.groupsContainer) {
+			return;
+		}
+
+		// Delegate remove-group button clicks.
+		this.groupsContainer.addEventListener('click', (event) => {
+			const removeBtn = event.target.closest('.wpf-remove-group-btn');
+			if (!removeBtn) {
+				return;
+			}
+			const groupCard = removeBtn.closest('.wpf-group-item');
+			if (!groupCard) {
+				return;
+			}
+
+			this.openConfirmDialog({
+				title: this.l10n.confirmDeleteGroup || 'Remove this custom plugin group?',
+				message: this.l10n.confirmDeleteMessage || 'Only the custom tab will be removed.',
+				confirmLabel: this.l10n.confirmDeleteAction || 'Remove Group',
+				onConfirm: () => {
+					groupCard.remove();
+					this.showToast(this.l10n.groupRemoved || 'Group removed.', 'success');
+				},
+			});
+		});
+
+		if (!this.addGroupBtn || !this.newGroupInput || !this.groupTemplate) {
+			return;
+		}
+
+		const handleAddGroup = () => {
+			const rawName = this.newGroupInput.value.trim();
+			if (!rawName) {
+				this.showToast(this.l10n.groupNameRequired || 'Please enter a group name.', 'warning');
+				this.newGroupInput.focus();
+				return;
+			}
+
+			const slug = this.slugify(rawName);
+			const existingSlugs = Array.from(
+				this.groupsContainer.querySelectorAll('input[name$="[slug]"]')
+			).map((input) => input.value);
+
+			if (existingSlugs.includes(slug)) {
+				this.showToast(this.l10n.groupExists || 'A group with that name already exists.', 'warning');
+				this.newGroupInput.focus();
+				return;
+			}
+
+			const nextIndex = Date.now();
+			const fragment = this.groupTemplate.content.cloneNode(true);
+			const card = fragment.querySelector('.wpf-group-item');
+
+			card.dataset.groupIndex = String(nextIndex);
+
+			const nameInput = card.querySelector('.wpf-group-name-input');
+			nameInput.name = `wpf_plugin_groups[${nextIndex}][name]`;
+			nameInput.value = rawName;
+
+			const slugInput = card.querySelector('input[type="hidden"]');
+			slugInput.name = `wpf_plugin_groups[${nextIndex}][slug]`;
+			slugInput.value = slug;
+
+			card.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+				cb.name = `wpf_plugin_groups[${nextIndex}][plugins][]`;
+			});
+
+			this.groupsContainer.appendChild(fragment);
+			this.newGroupInput.value = '';
+			this.showToast(this.l10n.groupAdded || 'Custom group added.', 'success');
+		};
+
+		this.addGroupBtn.addEventListener('click', handleAddGroup);
+		this.newGroupInput.addEventListener('keydown', (event) => {
+			if (event.key === 'Enter') {
+				event.preventDefault();
+				handleAddGroup();
+			}
+		});
+	}
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    new PluginFilter();
+	new WPPluginFilterAdmin();
 });

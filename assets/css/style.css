@@ -1,152 +1,557 @@
-/* Container for the settings page */
-.wpf-settings-container {
-    margin-top: 20px;
+/* WP Plugin Filter - Scoped Admin Styles (v1.4.0) */
+.wpf-settings-wrap {
+	max-width: 960px;
+	box-sizing: border-box;
 }
 
-/* Card styling */
-.card {
-    background: #ffffff;
-    border: 1px solid #ccd0d4;
-    border-radius: 8px;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-    padding: 20px;
-    margin-bottom: 20px;
+.wpf-settings-wrap *,
+.wpf-settings-wrap *::before,
+.wpf-settings-wrap *::after {
+	box-sizing: border-box;
 }
 
-/* Title styling */
-.card .title {
-    font-size: 20px;
-    margin-bottom: 10px;
+/* Header */
+.wpf-settings-wrap .wpf-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 12px;
+	margin: 16px 0 20px;
 }
 
-/* Plugin list styling */
-.plugin-list {
-    margin-top: 20px;
+.wpf-settings-wrap .wpf-header h1 {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin: 0 0 4px;
+	padding: 0;
+	line-height: 1.3;
 }
 
-/* Plugin item styling */
-.plugin-item {
-    display: flex;
-    align-items: center;
-    margin-bottom: 8px;
+.wpf-settings-wrap .wpf-version-badge {
+	display: inline-block;
+	padding: 2px 8px;
+	border-radius: 999px;
+	background: #e5f2fa;
+	color: #135e96;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.5;
 }
 
-.plugin-item:hover {
-    background-color: #eef;
+.wpf-settings-wrap .wpf-subtitle {
+	margin: 0;
+	color: #50575e;
+	font-size: 14px;
 }
 
-/* Checkbox styling */
-.plugin-item input {
-    margin-right: 10px;
+/* Accessible Inline Toast */
+.wpf-settings-wrap .wpf-status-toast {
+	margin: 0 0 16px;
+	padding: 12px 16px;
+	border-left: 4px solid #2271b1;
+	border-radius: 4px;
+	background: #ffffff;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+	color: #1d2327;
+	font-size: 14px;
+	font-weight: 500;
 }
 
-/* Checkbox container styling with scroll */
-.plugin-checkboxes {
-    max-height: 300px;
-    overflow-y: auto;
-    border: 1px solid #ccd0d4;
-    padding: 10px;
-    border-radius: 4px;
-    background: #f9f9f9;
+.wpf-settings-wrap .wpf-status-toast.is-warning {
+	border-left-color: #dba617;
 }
 
-/* Inline label styling */
-.inline-label {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 20px;
+.wpf-settings-wrap .wpf-status-toast.is-success {
+	border-left-color: #00a32a;
 }
 
-/* Inline label input styling */
-#toggle_select_all,
-#toggle_select_all_folders {
-    margin: 0;
+/* Cards */
+.wpf-settings-wrap .wpf-card {
+	background: #ffffff;
+	border: 1px solid #dcdcde;
+	border-radius: 8px;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+	padding: 20px;
+	margin-bottom: 20px;
+	width: 100%;
+	max-width: 100%;
 }
 
-#toggle_select_all_folders strong::after {
-    margin-bottom: 20px;
+.wpf-settings-wrap .wpf-card-title {
+	margin: 0 0 6px;
+	font-size: 18px;
+	line-height: 1.35;
+	color: #1d2327;
 }
 
-/* Additional styles for success message */
-.notice-success {
-    border-left-color: #46b450;
+.wpf-settings-wrap .wpf-card-desc,
+.wpf-settings-wrap .wpf-field-help {
+	margin: 0 0 12px;
+	color: #50575e;
+	font-size: 13px;
+	line-height: 1.5;
 }
 
-/* Additional styles for error message */
-.notice-error {
-    border-left-color: #dc3232;
+/* Inputs, Selects & Touch Buttons */
+.wpf-settings-wrap .wpf-input,
+.wpf-settings-wrap .wpf-select {
+	width: 100%;
+	min-height: 44px;
+	padding: 8px 12px;
+	border: 1px solid #8c8f94;
+	border-radius: 6px;
+	background: #ffffff;
+	color: #1d2327;
+	font-size: 14px;
+	line-height: 1.4;
 }
 
-/* Additional styles for warning message */
-.notice-warning {
-    border-left-color: #ffb900;
+.wpf-settings-wrap .wpf-input:focus,
+.wpf-settings-wrap .wpf-select:focus {
+	border-color: #2271b1;
+	box-shadow: 0 0 0 1px #2271b1;
+	outline: none;
 }
 
-/* Additional styles for info message */
-.notice-info {
-    border-left-color: #00a0d2;
+.wpf-settings-wrap .wpf-touch-btn {
+	min-height: 44px;
+	padding: 0 14px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 6px;
+	line-height: 1.2;
 }
 
-/* Styles for the settings button */
-.wpf-settings-container .button-primary {
-    background: #007cba;
-    border-color: #007cba;
-    box-shadow: none;
-    text-decoration: none;
-    text-shadow: none;
+/* Toolbar: Search & Status Filter Pills */
+.wpf-settings-wrap .wpf-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+	margin-bottom: 14px;
 }
 
-.wpf-settings-container .button-primary:hover,
-.wpf-settings-container .button-primary:focus {
-    background: #006ba1;
-    border-color: #006ba1;
+.wpf-settings-wrap .wpf-search-wrap {
+	flex: 1 1 260px;
+	min-width: 0;
 }
 
-/* Style for the folder list container */
-.folder-list {
-    border: 1px solid #ccc;
-    /* Border around the list */
-    padding: 10px;
-    /* Inner padding */
-    border-radius: 5px;
-    /* Rounded corners */
-    background-color: #f9f9f9;
-    /* Light gray background */
+.wpf-settings-wrap .wpf-filter-pills {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
 }
 
-/* Style for each folder item */
-.folder-item {
-    display: flex;
-    align-items: center;
-    font-size: 14px;
-    /* Readable font size */
-    margin-bottom: 8px;
-    /* Space between items */
+.wpf-settings-wrap .wpf-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 44px;
+	padding: 0 12px;
+	border: 1px solid #c3c4c7;
+	border-radius: 999px;
+	background: #f6f7f7;
+	color: #2c3338;
+	font-size: 13px;
+	font-weight: 500;
+	cursor: pointer;
+	transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-/* Style for the checkboxes */
-.folder-item input[type="checkbox"] {
-    margin-right: 8px;
-    /* Space between checkbox and label */
+.wpf-settings-wrap .wpf-pill:hover {
+	background: #edf2f7;
+	border-color: #8c8f94;
 }
 
-/* Optional: Add hover effect for folder items */
-.folder-item:hover {
-    background-color: #eef;
-    border-radius: 3px;
+.wpf-settings-wrap .wpf-pill.is-active {
+	background: #2271b1;
+	border-color: #2271b1;
+	color: #ffffff;
 }
 
-
-/* Hidden tab position styling */
-.hidden-tab-position {
-    margin-top: 20px;
+.wpf-settings-wrap .wpf-pill-count {
+	display: inline-block;
+	padding: 1px 6px;
+	border-radius: 999px;
+	background: rgba(0, 0, 0, 0.08);
+	font-size: 11px;
+	font-weight: 600;
 }
 
-.hidden-tab-position select {
-    width: 100%;
-    padding: 8px;
-    border: 1px solid #ccd0d4;
-    border-radius: 4px;
-    background: #f9f9f9;
+.wpf-settings-wrap .wpf-pill.is-active .wpf-pill-count {
+	background: rgba(255, 255, 255, 0.22);
+}
+
+/* Presets Bar */
+.wpf-settings-wrap .wpf-presets-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 12px;
+	padding: 10px 12px;
+	border: 1px solid #e2e4e7;
+	border-radius: 6px;
+	background: #f9fafb;
+}
+
+.wpf-settings-wrap .wpf-inline-label {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	font-weight: 600;
+	color: #1d2327;
+	cursor: pointer;
+}
+
+.wpf-settings-wrap .wpf-inline-label input[type="checkbox"] {
+	margin: 0;
+}
+
+.wpf-settings-wrap .wpf-preset-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+/* Plugin Checkbox List */
+.wpf-settings-wrap .wpf-plugin-checkboxes {
+	max-height: 360px;
+	overflow-y: auto;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+	background: #fcfcfc;
+	padding: 6px;
+}
+
+.wpf-settings-wrap .wpf-plugin-item {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 44px;
+	padding: 8px 10px;
+	border-radius: 5px;
+	cursor: pointer;
+	transition: background-color 0.12s ease;
+}
+
+.wpf-settings-wrap .wpf-plugin-item:hover {
+	background: #eef4fa;
+}
+
+.wpf-settings-wrap .wpf-plugin-item[hidden] {
+	display: none;
+}
+
+.wpf-settings-wrap .wpf-plugin-item input[type="checkbox"] {
+	margin: 0;
+	flex: 0 0 auto;
+}
+
+.wpf-settings-wrap .wpf-plugin-meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 6px;
+	flex: 1 1 auto;
+	min-width: 0;
+	word-break: break-word;
+}
+
+.wpf-settings-wrap .wpf-plugin-name {
+	font-weight: 500;
+	color: #1d2327;
+}
+
+.wpf-settings-wrap .wpf-plugin-version,
+.wpf-settings-wrap .wpf-muted {
+	color: #646970;
+	font-size: 12px;
+}
+
+.wpf-settings-wrap .wpf-status-badge {
+	flex: 0 0 auto;
+	padding: 2px 8px;
+	border-radius: 999px;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 1.5;
+}
+
+.wpf-settings-wrap .wpf-status-badge.is-active {
+	background: #e6f6ec;
+	color: #0b6623;
+}
+
+.wpf-settings-wrap .wpf-status-badge.is-inactive {
+	background: #f0f0f1;
+	color: #50575e;
+}
+
+.wpf-settings-wrap .wpf-empty-state {
+	margin: 12px 0 0;
+	padding: 16px;
+	text-align: center;
+	color: #50575e;
+	background: #f6f7f7;
+	border-radius: 6px;
+}
+
+/* Custom Plugin Groups */
+.wpf-settings-wrap .wpf-add-group-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin-bottom: 16px;
+}
+
+.wpf-settings-wrap .wpf-add-group-row .wpf-input {
+	flex: 1 1 240px;
+	min-width: 0;
+}
+
+.wpf-settings-wrap .wpf-groups-container {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.wpf-settings-wrap .wpf-group-item {
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+	padding: 14px;
+	background: #f9fafb;
+}
+
+.wpf-settings-wrap .wpf-group-item-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	margin-bottom: 12px;
+}
+
+.wpf-settings-wrap .wpf-group-name-input {
+	flex: 1 1 220px;
+	min-width: 0;
+	font-weight: 600;
+}
+
+.wpf-settings-wrap .wpf-group-plugins-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+	gap: 6px;
+	max-height: 220px;
+	overflow-y: auto;
+	padding: 8px;
+	border: 1px solid #e2e4e7;
+	border-radius: 5px;
+	background: #ffffff;
+}
+
+.wpf-settings-wrap .wpf-compact-check {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 36px;
+	padding: 4px 6px;
+	border-radius: 4px;
+	font-size: 13px;
+	cursor: pointer;
+}
+
+.wpf-settings-wrap .wpf-compact-check:hover {
+	background: #eef4fa;
+}
+
+.wpf-settings-wrap .wpf-compact-check input[type="checkbox"] {
+	margin: 0;
+	flex: 0 0 auto;
+}
+
+/* Field Grids & Subsections */
+.wpf-settings-wrap .wpf-field-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+	gap: 20px;
+	margin-bottom: 20px;
+}
+
+.wpf-settings-wrap .wpf-field-label {
+	display: block;
+	margin-bottom: 4px;
+	font-weight: 600;
+	font-size: 14px;
+	color: #1d2327;
+}
+
+.wpf-settings-wrap .wpf-subsection {
+	margin-top: 20px;
+	padding-top: 16px;
+	border-top: 1px solid #f0f0f1;
+}
+
+.wpf-settings-wrap .wpf-subsection-title {
+	margin: 0 0 6px;
+	font-size: 15px;
+	color: #1d2327;
+}
+
+.wpf-settings-wrap .wpf-conditional-box {
+	margin-top: 12px;
+}
+
+/* Folder / Role / User Lists */
+.wpf-settings-wrap .wpf-folder-list {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+	gap: 6px;
+	padding: 10px;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+	background: #f9fafb;
+}
+
+.wpf-settings-wrap .wpf-folder-item {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	padding: 6px 8px;
+	border-radius: 4px;
+	font-size: 14px;
+	cursor: pointer;
+}
+
+.wpf-settings-wrap .wpf-folder-item:hover {
+	background: #eef4fa;
+}
+
+.wpf-settings-wrap .wpf-folder-item input[type="checkbox"] {
+	margin: 0;
+	flex: 0 0 auto;
+}
+
+/* Opt-In Hardening Toggles */
+.wpf-settings-wrap .wpf-toggle-list {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.wpf-settings-wrap .wpf-toggle-item {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+	padding: 12px 14px;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+	background: #f9fafb;
+	cursor: pointer;
+}
+
+.wpf-settings-wrap .wpf-toggle-item:hover {
+	background: #f0f6fc;
+	border-color: #2271b1;
+}
+
+.wpf-settings-wrap .wpf-toggle-item input[type="checkbox"] {
+	margin: 3px 0 0;
+	flex: 0 0 auto;
+}
+
+.wpf-settings-wrap .wpf-toggle-item .wpf-field-help {
+	margin: 4px 0 0;
+}
+
+.wpf-settings-wrap .wpf-emergency-note {
+	margin: 14px 0 0;
+	padding: 10px 12px;
+	border-radius: 6px;
+	background: #fcf9e8;
+	border: 1px solid #e6d79c;
+	color: #3c434a;
+	font-size: 13px;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+
+/* Submit Bar */
+.wpf-settings-wrap .wpf-submit-bar {
+	margin-top: 8px;
+}
+
+/* Accessible Confirmation Modal (<dialog>) */
+.wpf-settings-wrap .wpf-dialog {
+	width: min(440px, calc(100vw - 32px));
+	padding: 0;
+	border: 1px solid #dcdcde;
+	border-radius: 10px;
+	box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+	background: #ffffff;
+	color: #1d2327;
+}
+
+.wpf-settings-wrap .wpf-dialog::backdrop {
+	background: rgba(16, 21, 23, 0.55);
+}
+
+.wpf-settings-wrap .wpf-dialog-content {
+	padding: 20px;
+}
+
+.wpf-settings-wrap .wpf-dialog-title {
+	margin: 0 0 8px;
+	font-size: 18px;
+	line-height: 1.3;
+}
+
+.wpf-settings-wrap .wpf-dialog-message {
+	margin: 0 0 20px;
+	color: #50575e;
+	font-size: 14px;
+	line-height: 1.5;
+}
+
+.wpf-settings-wrap .wpf-dialog-actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 10px;
+}
+
+/* Mobile & Tablet Responsive Rules (412px, 414px, 768px, 1024px) */
+@media (max-width: 782px) {
+	.wpf-settings-wrap .wpf-card {
+		padding: 16px;
+	}
+
+	.wpf-settings-wrap .wpf-input,
+	.wpf-settings-wrap .wpf-select {
+		font-size: 16px;
+	}
+
+	.wpf-settings-wrap .wpf-preset-buttons,
+	.wpf-settings-wrap .wpf-header-actions {
+		width: 100%;
+	}
+
+	.wpf-settings-wrap .wpf-preset-buttons .button,
+	.wpf-settings-wrap .wpf-header-actions .button,
+	.wpf-settings-wrap .wpf-add-group-row .button,
+	.wpf-settings-wrap .wpf-submit-bar .button {
+		width: 100%;
+	}
+
+	.wpf-settings-wrap .wpf-folder-list,
+	.wpf-settings-wrap .wpf-group-plugins-grid,
+	.wpf-settings-wrap .wpf-field-grid {
+		grid-template-columns: 1fr;
+	}
 }

@@ -2,174 +2,610 @@
 /**
  * Class WPPFilter_SettingsPage
  *
- * Handles the settings page rendering.
+ * Renders the responsive WP Plugin Filter settings page.
  *
  * @package WPPluginFilter
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
-    exit; // Exit if accessed directly.
+	exit; // Exit if accessed directly.
 }
 
 if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
-    /**
-     * Class WPPFilter_SettingsPage
-     */
-    class WPPFilter_SettingsPage {
+	/**
+	 * Class WPPFilter_SettingsPage
+	 */
+	class WPPFilter_SettingsPage {
 
-        /**
-         * Render the settings page.
-         */
-        public static function render_settings_page() {
-            if ( ! WPPFilter_AdminSettings::current_user_has_access() ) {
-                wp_die( esc_html__( 'You do not have sufficient permissions to access this page.', 'wp-plugin-filter' ) );
-            }
+		/**
+		 * Render the settings page.
+		 */
+		public static function render_settings_page() {
+			if ( ! WPPFilter_AdminSettings::current_user_has_access() ) {
+				wp_die( esc_html__( 'You do not have sufficient permissions to access this page.', 'wp-plugin-filter' ), 403 );
+			}
 
-            $plugins = get_plugins();
-            $plugins_to_hide = (array) get_option( 'wpf_plugins_to_hide', array() );
-            $all_hidden = count( $plugins_to_hide ) === count( $plugins );
-            $hide_unused_folders = get_option( 'wpf_hide_unused_plugin_status', array() );
-            $hidden_tab_position = get_option( 'wpf_hidden_tab_position', 'after_active' );
+			if ( ! function_exists( 'get_plugins' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/plugin.php';
+			}
 
-            if ( ! is_array( $hide_unused_folders ) ) {
-                $hide_unused_folders = array();
-            }
+			$is_network          = WPPFilter_AdminSettings::is_network_mode();
+			$can_manage_security = WPPFilter_AdminSettings::can_manage_security_settings();
+			$plugins             = get_plugins();
+			$active_plugins      = $is_network
+				? array_keys( (array) get_site_option( 'active_sitewide_plugins', array() ) )
+				: (array) get_option( 'active_plugins', array() );
 
-            ?>
-            <div class="wrap">
-                <h1><?php echo esc_html__( 'WP Plugin Filter Settings', 'wp-plugin-filter' ); ?></h1>
-                <div class="wpf-settings-container">
-                    <form method="post" action="options.php">
-                        <?php settings_fields( 'wpf_custom_plugin_filter_group' ); ?>
-                        
-                        <div class="card">
-                            <h2 class="title"><?php echo esc_html__( 'Manage Hidden Plugins', 'wp-plugin-filter' ); ?></h2>
-                            <p><?php echo esc_html__( 'Select the plugins you want to hide from the plugins list. Hidden plugins will still remain active if activated.', 'wp-plugin-filter' ); ?></p>
+			$plugins_to_hide     = (array) WPPFilter_AdminSettings::get_option( 'wpf_plugins_to_hide', array() );
+			$plugins_to_hide     = array_values( array_intersect( $plugins_to_hide, array_keys( $plugins ) ) );
+			$all_hidden          = ! empty( $plugins ) && count( $plugins_to_hide ) === count( $plugins );
+			$hide_unused_folders = (array) WPPFilter_AdminSettings::get_option( 'wpf_hide_unused_plugin_status', array() );
+			$hidden_tab_position = (string) WPPFilter_AdminSettings::get_option( 'wpf_hidden_tab_position', 'after_active' );
+			$menu_position       = (string) WPPFilter_AdminSettings::get_option( 'wpf_menu_position', 'top_level' );
+			$plugin_groups       = WPPFilter_AdminSettings::get_plugin_groups();
 
-                            <label for="toggle_select_all" class="inline-label">
-                                <input type="checkbox" id="toggle_select_all" <?php checked( $all_hidden ); ?>>
-                                <strong><?php echo esc_html__( 'Toggle Select All', 'wp-plugin-filter' ); ?></strong>
-                            </label>
+			$visibility_mode    = (string) WPPFilter_AdminSettings::get_option( 'wpf_visibility_mode', 'all' );
+			$hidden_for_roles   = (array) WPPFilter_AdminSettings::get_option( 'wpf_hidden_for_roles', array() );
+			$whitelisted_users  = WPPFilter_AdminSettings::get_whitelisted_users();
+			$stealth_mode       = (bool) WPPFilter_AdminSettings::get_option( 'wpf_stealth_mode', false );
+			$lock_protected     = (bool) WPPFilter_AdminSettings::get_option( 'wpf_lock_protected_plugins', false );
+			$hide_update_badges = (bool) WPPFilter_AdminSettings::get_option( 'wpf_hide_update_badges', false );
 
-                            <div class="plugin-list">
-                                <hr>
-                                <div class="plugin-checkboxes">
-                                    <?php self::render_plugin_checkboxes( $plugins, $plugins_to_hide ); ?>
-                                </div>
-                            </div>
-                        </div>
+			$active_count   = 0;
+			$inactive_count = 0;
+			foreach ( array_keys( $plugins ) as $plugin_file ) {
+				if ( in_array( $plugin_file, $active_plugins, true ) ) {
+					++$active_count;
+				} else {
+					++$inactive_count;
+				}
+			}
 
-                        <div class="card">
-                            <h2 class="title"><?php echo esc_html__( 'Hide Plugin Status Groups', 'wp-plugin-filter' ); ?></h2>
-                            <p><?php echo esc_html__( 'Select the plugin Status you want to hide from the plugins list to reduce visual clutter.', 'wp-plugin-filter' ); ?></p>
-                            
-                            <label for="toggle_select_all_folders" class="inline-label">
-                                <input type="checkbox" id="toggle_select_all_folders">
-                                <strong><?php echo esc_html__( 'Toggle Select All', 'wp-plugin-filter' ); ?></strong>
-                            </label>
+			$form_action = $is_network
+				? network_admin_url( 'edit.php?action=wpf_save_network_settings' )
+				: admin_url( 'options.php' );
+			?>
+			<div class="wrap wpf-settings-wrap">
+				<div class="wpf-header">
+					<div class="wpf-header-title">
+						<h1>
+							<?php echo esc_html__( 'WP Plugin Filter Settings', 'wp-plugin-filter' ); ?>
+							<span class="wpf-version-badge">v<?php echo esc_html( WPPFILTER_VERSION ); ?></span>
+						</h1>
+						<p class="wpf-subtitle">
+							<?php echo esc_html__( 'Hide selected plugins, organize plugins into custom tabs, and configure role-based visibility.', 'wp-plugin-filter' ); ?>
+						</p>
+					</div>
+					<div class="wpf-header-actions">
+						<a class="button button-secondary wpf-touch-btn" href="<?php echo esc_url( WPPFilter_AdminSettings::get_plugins_page_url() ); ?>">
+							<?php echo esc_html__( 'View Plugins List', 'wp-plugin-filter' ); ?>
+						</a>
+					</div>
+				</div>
 
-                            <div class="folder-list">
-                                <?php self::render_folder_checkboxes( $hide_unused_folders ); ?>
-                            </div>
-                        </div>
+				<?php
+				if ( $is_network ) {
+					// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+					if ( isset( $_GET['wpf_updated'] ) && '1' === sanitize_key( wp_unslash( $_GET['wpf_updated'] ) ) ) {
+						echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Network plugin filter settings saved.', 'wp-plugin-filter' ) . '</p></div>';
+					}
+				} else {
+					settings_errors( 'wpf_custom_plugin_filter_group' );
+				}
+				?>
 
-                        <div class="card">
-                            <h2 class="title"><?php echo esc_html__( 'Hidden Plugins Status Position', 'wp-plugin-filter' ); ?></h2>
-                            <p><?php echo esc_html__( 'Choose the position of the "Hidden" status link in the plugin status links.', 'wp-plugin-filter' ); ?></p>
-                            <select name="wpf_hidden_tab_position">
-                                <option value="after_active" <?php echo ( isset( $hidden_tab_position ) && $hidden_tab_position === 'after_active' ) ? 'selected' : ''; ?>>
-                                    <?php echo esc_html__( 'After Active', 'wp-plugin-filter' ); ?>
-                                </option>
-                                <option value="default" <?php echo ( isset( $hidden_tab_position ) && $hidden_tab_position === 'default' ) ? 'selected' : ''; ?>>
-                                    <?php echo esc_html__( 'Default Position', 'wp-plugin-filter' ); ?>
-                                </option>
-                            </select>
-                        </div>
+				<div id="wpf-status-toast" class="wpf-status-toast" role="status" aria-live="polite" hidden></div>
 
-                        <div class="card">
-                            <h2 class="title"><?php echo esc_html__( 'Access & Role Control', 'wp-plugin-filter' ); ?></h2>
-                            <p><?php echo esc_html__( 'Select the roles that are allowed to access the settings page and hide/unhide plugins. Administrators always have access.', 'wp-plugin-filter' ); ?></p>
-                            <div class="folder-list">
-                                <?php self::render_role_checkboxes(); ?>
-                            </div>
-                        </div>
-                        
-                        <?php submit_button( esc_html__( 'Save Settings', 'wp-plugin-filter' ) ); ?>
-                    </form>
-                </div>
-            </div>
-            <?php
-        }
+				<div class="wpf-settings-container">
+					<form method="post" action="<?php echo esc_url( $form_action ); ?>">
+						<?php
+						if ( $is_network ) {
+							wp_nonce_field( 'wpf_network_settings_save', 'wpf_network_nonce' );
+						} else {
+							settings_fields( 'wpf_custom_plugin_filter_group' );
+						}
+						?>
 
-        /**
-         * Render the plugin checkboxes.
-         *
-         * @param array $plugins The list of plugins.
-         * @param array $plugins_to_hide The list of plugins to hide.
-         */
-        private static function render_plugin_checkboxes( $plugins, $plugins_to_hide ) {
-            foreach ( $plugins as $plugin_file => $plugin_data ) {
-                ?>
-                <label class="plugin-item">
-                    <input type="checkbox" name="wpf_plugins_to_hide[]" value="<?php echo esc_attr( $plugin_file ); ?>" <?php checked( in_array( $plugin_file, $plugins_to_hide, true ) ); ?>>
-                    <span><?php echo esc_html( $plugin_data['Name'] ); ?></span>
-                </label>
-                <?php
-            }
-        }
+						<!-- Card 1: Manage Hidden Plugins -->
+						<section class="wpf-card" aria-labelledby="wpf-heading-plugins">
+							<div class="wpf-card-header">
+								<div>
+									<h2 id="wpf-heading-plugins" class="wpf-card-title"><?php echo esc_html__( 'Manage Hidden Plugins', 'wp-plugin-filter' ); ?></h2>
+									<p class="wpf-card-desc"><?php echo esc_html__( 'Select the plugins you want to hide from the plugins list. Hidden plugins remain active and functional.', 'wp-plugin-filter' ); ?></p>
+								</div>
+							</div>
 
-        /**
-         * Render the folder checkboxes.
-         *
-         * @param array $hide_unused_folders The list of folders to hide.
-         */
-        private static function render_folder_checkboxes( $hide_unused_folders ) {
-            $folders = array(
-                'active' => esc_html__( 'Active Plugins', 'wp-plugin-filter' ),
-                'hidden' => esc_html__( 'Hidden Plugins', 'wp-plugin-filter' ),
-                'inactive' => esc_html__( 'Inactive', 'wp-plugin-filter' ),
-                'recently_activated' => esc_html__( 'Recently Active', 'wp-plugin-filter' ),
-                'upgrade' => esc_html__( 'Update Available', 'wp-plugin-filter' ),
-                'mustuse' => esc_html__( 'mu-plugins', 'wp-plugin-filter' ),
-                'dropins' => esc_html__( 'Drop-ins', 'wp-plugin-filter' ),
-                'auto-update-enabled' => esc_html__( 'Auto-updates Enabled', 'wp-plugin-filter' ),
-                'auto-update-disabled' => esc_html__( 'Auto-updates Disabled', 'wp-plugin-filter' ),
-            );
-            foreach ( $folders as $key => $label ) {
-                ?>
-                <label class="folder-item">
-                    <input type="checkbox" name="wpf_hide_unused_plugin_status[]" value="<?php echo esc_attr( $key ); ?>" <?php checked( in_array( $key, $hide_unused_folders, true ) ); ?>>
-                    <?php echo esc_html( $label ); ?>
-                </label>
-                <?php
-            }
-        }
+							<div class="wpf-toolbar">
+								<div class="wpf-search-wrap">
+									<label for="wpf-plugin-search" class="screen-reader-text"><?php echo esc_html__( 'Search plugins', 'wp-plugin-filter' ); ?></label>
+									<input
+										type="search"
+										id="wpf-plugin-search"
+										class="wpf-input"
+										placeholder="<?php echo esc_attr__( 'Search plugins by name...', 'wp-plugin-filter' ); ?>"
+										autocomplete="off"
+									>
+								</div>
 
-        /**
-         * Render the role checkboxes.
-         */
-        private static function render_role_checkboxes() {
-            $editable_roles = get_editable_roles();
-            $allowed_roles  = (array) get_option( 'wpf_allowed_roles', array() );
+								<div class="wpf-filter-pills" role="group" aria-label="<?php echo esc_attr__( 'Filter plugins by status', 'wp-plugin-filter' ); ?>">
+									<button type="button" class="wpf-pill is-active" data-filter="all">
+										<?php echo esc_html__( 'All', 'wp-plugin-filter' ); ?>
+										<span class="wpf-pill-count" data-count-for="all"><?php echo esc_html( (string) count( $plugins ) ); ?></span>
+									</button>
+									<button type="button" class="wpf-pill" data-filter="active">
+										<?php echo esc_html__( 'Active', 'wp-plugin-filter' ); ?>
+										<span class="wpf-pill-count" data-count-for="active"><?php echo esc_html( (string) $active_count ); ?></span>
+									</button>
+									<button type="button" class="wpf-pill" data-filter="inactive">
+										<?php echo esc_html__( 'Inactive', 'wp-plugin-filter' ); ?>
+										<span class="wpf-pill-count" data-count-for="inactive"><?php echo esc_html( (string) $inactive_count ); ?></span>
+									</button>
+									<button type="button" class="wpf-pill" data-filter="hidden">
+										<?php echo esc_html__( 'Hidden', 'wp-plugin-filter' ); ?>
+										<span class="wpf-pill-count" data-count-for="hidden"><?php echo esc_html( (string) count( $plugins_to_hide ) ); ?></span>
+									</button>
+								</div>
+							</div>
 
-            foreach ( $editable_roles as $role_key => $role_data ) {
-                if ( 'administrator' === $role_key ) {
-                    // Administrator is always allowed
-                    ?>
-                    <label class="folder-item">
-                        <input type="checkbox" checked disabled>
-                        <span><strong><?php echo esc_html( $role_data['name'] ); ?></strong> (<?php echo esc_html__( 'Always Allowed', 'wp-plugin-filter' ); ?>)</span>
-                    </label>
-                    <?php
-                    continue;
-                }
-                ?>
-                <label class="folder-item">
-                    <input type="checkbox" name="wpf_allowed_roles[]" value="<?php echo esc_attr( $role_key ); ?>" <?php checked( in_array( $role_key, $allowed_roles, true ) ); ?>>
-                    <span><?php echo esc_html( $role_data['name'] ); ?></span>
-                </label>
-                <?php
-            }
-        }
-    }
+							<div class="wpf-presets-bar">
+								<label for="toggle_select_all" class="wpf-inline-label">
+									<input type="checkbox" id="toggle_select_all" <?php checked( $all_hidden ); ?>>
+									<span><?php echo esc_html__( 'Select All Visible', 'wp-plugin-filter' ); ?></span>
+								</label>
+
+								<div class="wpf-preset-buttons">
+									<button type="button" id="wpf-preset-hide-inactive" class="button button-secondary wpf-touch-btn">
+										<?php echo esc_html__( 'Hide All Inactive', 'wp-plugin-filter' ); ?>
+									</button>
+									<button type="button" id="wpf-preset-reset-hidden" class="button button-secondary wpf-touch-btn">
+										<?php echo esc_html__( 'Reset Hidden', 'wp-plugin-filter' ); ?>
+									</button>
+								</div>
+							</div>
+
+							<div class="wpf-plugin-list">
+								<div class="wpf-plugin-checkboxes" id="wpf-plugin-checkboxes">
+									<?php self::render_plugin_checkboxes( $plugins, $plugins_to_hide, $active_plugins ); ?>
+								</div>
+								<p id="wpf-empty-search" class="wpf-empty-state" hidden>
+									<?php echo esc_html__( 'No plugins match the current search or filter.', 'wp-plugin-filter' ); ?>
+								</p>
+							</div>
+						</section>
+
+						<!-- Card 2: Custom Plugin Tabs / Groups -->
+						<section class="wpf-card" aria-labelledby="wpf-heading-groups">
+							<h2 id="wpf-heading-groups" class="wpf-card-title"><?php echo esc_html__( 'Custom Plugin Tabs / Groups', 'wp-plugin-filter' ); ?></h2>
+							<p class="wpf-card-desc"><?php echo esc_html__( 'Create custom tabs on the Plugins screen (e.g. SEO, Security, WooCommerce) to organize large plugin lists.', 'wp-plugin-filter' ); ?></p>
+
+							<div class="wpf-add-group-row">
+								<label for="wpf-new-group-name" class="screen-reader-text"><?php echo esc_html__( 'New group name', 'wp-plugin-filter' ); ?></label>
+								<input
+									type="text"
+									id="wpf-new-group-name"
+									class="wpf-input"
+									placeholder="<?php echo esc_attr__( 'Group name (e.g. SEO, Security, WooCommerce)', 'wp-plugin-filter' ); ?>"
+									maxlength="40"
+								>
+								<button type="button" id="wpf-add-group-btn" class="button button-secondary wpf-touch-btn">
+									<?php echo esc_html__( 'Add Group', 'wp-plugin-filter' ); ?>
+								</button>
+							</div>
+
+							<div id="wpf-groups-container" class="wpf-groups-container">
+								<?php self::render_plugin_groups( $plugin_groups, $plugins ); ?>
+							</div>
+
+							<template id="wpf-group-template">
+								<div class="wpf-group-item" data-group-index="__INDEX__">
+									<div class="wpf-group-item-header">
+										<input
+											type="text"
+											class="wpf-input wpf-group-name-input"
+											name="wpf_plugin_groups[__INDEX__][name]"
+											value="__NAME__"
+											aria-label="<?php echo esc_attr__( 'Group name', 'wp-plugin-filter' ); ?>"
+											required
+										>
+										<input type="hidden" name="wpf_plugin_groups[__INDEX__][slug]" value="__SLUG__">
+										<button type="button" class="button button-link-delete wpf-remove-group-btn wpf-touch-btn">
+											<?php echo esc_html__( 'Remove', 'wp-plugin-filter' ); ?>
+										</button>
+									</div>
+									<div class="wpf-group-plugins-grid">
+										<?php foreach ( $plugins as $plugin_file => $plugin_data ) : ?>
+											<label class="wpf-compact-check">
+												<input type="checkbox" name="wpf_plugin_groups[__INDEX__][plugins][]" value="<?php echo esc_attr( $plugin_file ); ?>">
+												<span><?php echo esc_html( $plugin_data['Name'] ); ?></span>
+											</label>
+										<?php endforeach; ?>
+									</div>
+								</div>
+							</template>
+						</section>
+
+						<!-- Card 3: Display & Menu Options -->
+						<section class="wpf-card" aria-labelledby="wpf-heading-display">
+							<h2 id="wpf-heading-display" class="wpf-card-title"><?php echo esc_html__( 'Plugin List Display & Menu Placement', 'wp-plugin-filter' ); ?></h2>
+
+							<div class="wpf-field-grid">
+								<div class="wpf-field-block">
+									<label for="wpf_hidden_tab_position" class="wpf-field-label"><?php echo esc_html__( 'Hidden Tab Position', 'wp-plugin-filter' ); ?></label>
+									<p class="wpf-field-help"><?php echo esc_html__( 'Choose where the "Hidden" tab appears in the plugin status links.', 'wp-plugin-filter' ); ?></p>
+									<select id="wpf_hidden_tab_position" name="wpf_hidden_tab_position" class="wpf-select">
+										<option value="after_active" <?php selected( $hidden_tab_position, 'after_active' ); ?>>
+											<?php echo esc_html__( 'After Active', 'wp-plugin-filter' ); ?>
+										</option>
+										<option value="default" <?php selected( $hidden_tab_position, 'default' ); ?>>
+											<?php echo esc_html__( 'Default Position (End)', 'wp-plugin-filter' ); ?>
+										</option>
+									</select>
+								</div>
+
+								<?php if ( $can_manage_security ) : ?>
+									<div class="wpf-field-block">
+										<label for="wpf_menu_position" class="wpf-field-label"><?php echo esc_html__( 'Admin Menu Placement', 'wp-plugin-filter' ); ?></label>
+										<p class="wpf-field-help"><?php echo esc_html__( 'Show Plugin Filter as a top-level menu or nested under Plugins.', 'wp-plugin-filter' ); ?></p>
+										<select id="wpf_menu_position" name="wpf_menu_position" class="wpf-select">
+											<option value="top_level" <?php selected( $menu_position, 'top_level' ); ?>>
+												<?php echo esc_html__( 'Top-Level Sidebar Menu', 'wp-plugin-filter' ); ?>
+											</option>
+											<option value="plugins_submenu" <?php selected( $menu_position, 'plugins_submenu' ); ?>>
+												<?php echo esc_html__( 'Submenu under Plugins → Plugin Filter', 'wp-plugin-filter' ); ?>
+											</option>
+										</select>
+									</div>
+								<?php endif; ?>
+							</div>
+
+							<div class="wpf-subsection">
+								<h3 class="wpf-subsection-title"><?php echo esc_html__( 'Hide Unused Plugin Status Links', 'wp-plugin-filter' ); ?></h3>
+								<p class="wpf-card-desc"><?php echo esc_html__( 'Select default status links to hide from the top of the Plugins screen.', 'wp-plugin-filter' ); ?></p>
+								<label for="toggle_select_all_folders" class="wpf-inline-label">
+									<input type="checkbox" id="toggle_select_all_folders">
+									<span><?php echo esc_html__( 'Toggle Select All Status Links', 'wp-plugin-filter' ); ?></span>
+								</label>
+								<div class="wpf-folder-list">
+									<?php self::render_folder_checkboxes( $hide_unused_folders ); ?>
+								</div>
+							</div>
+						</section>
+
+						<!-- Card 4: Agency Handoff, Visibility & Security -->
+						<?php if ( $can_manage_security ) : ?>
+							<section class="wpf-card" aria-labelledby="wpf-heading-security">
+								<h2 id="wpf-heading-security" class="wpf-card-title"><?php echo esc_html__( 'Agency Handoff, Visibility & Protection', 'wp-plugin-filter' ); ?></h2>
+								<p class="wpf-card-desc"><?php echo esc_html__( 'Control who sees hidden plugins, who can manage settings, and opt-in hardening rules for client handoffs.', 'wp-plugin-filter' ); ?></p>
+
+								<?php if ( ! $is_network ) : ?>
+									<div class="wpf-subsection">
+										<label for="wpf_visibility_mode" class="wpf-field-label"><?php echo esc_html__( 'Who Should Hidden Plugins Be Hidden From?', 'wp-plugin-filter' ); ?></label>
+										<select id="wpf_visibility_mode" name="wpf_visibility_mode" class="wpf-select">
+											<option value="all" <?php selected( $visibility_mode, 'all' ); ?>>
+												<?php echo esc_html__( 'Everyone (authorized users still see the Hidden tab)', 'wp-plugin-filter' ); ?>
+											</option>
+											<option value="non_whitelisted" <?php selected( $visibility_mode, 'non_whitelisted' ); ?>>
+												<?php echo esc_html__( 'Non-Whitelisted Users Only (hides even from other Administrators)', 'wp-plugin-filter' ); ?>
+											</option>
+											<option value="specific_roles" <?php selected( $visibility_mode, 'specific_roles' ); ?>>
+												<?php echo esc_html__( 'Specific User Roles Only', 'wp-plugin-filter' ); ?>
+											</option>
+										</select>
+
+										<div id="wpf-hidden-roles-wrap" class="wpf-conditional-box" <?php echo ( 'specific_roles' !== $visibility_mode ) ? 'hidden' : ''; ?>>
+											<p class="wpf-field-help"><?php echo esc_html__( 'Select roles that should not see hidden plugins:', 'wp-plugin-filter' ); ?></p>
+											<div class="wpf-folder-list">
+												<?php self::render_hidden_for_role_checkboxes( $hidden_for_roles ); ?>
+											</div>
+										</div>
+									</div>
+
+									<div class="wpf-subsection">
+										<h3 class="wpf-subsection-title"><?php echo esc_html__( 'Whitelisted Primary Administrators', 'wp-plugin-filter' ); ?></h3>
+										<p class="wpf-card-desc"><?php echo esc_html__( 'Whitelisted administrators always bypass visibility hiding, stealth mode, and plugin locking. Leave empty to treat all Administrators equally.', 'wp-plugin-filter' ); ?></p>
+										<div class="wpf-folder-list">
+											<?php self::render_whitelisted_user_checkboxes( $whitelisted_users ); ?>
+										</div>
+									</div>
+
+									<div class="wpf-subsection">
+										<h3 class="wpf-subsection-title"><?php echo esc_html__( 'Access & Role Control', 'wp-plugin-filter' ); ?></h3>
+										<p class="wpf-card-desc"><?php echo esc_html__( 'Delegate access to manage hidden plugins and custom groups to additional roles. Security settings remain restricted to Administrators.', 'wp-plugin-filter' ); ?></p>
+										<div class="wpf-folder-list">
+											<?php self::render_role_checkboxes(); ?>
+										</div>
+									</div>
+								<?php endif; ?>
+
+								<div class="wpf-subsection">
+									<h3 class="wpf-subsection-title"><?php echo esc_html__( 'Opt-In Hardening Rules', 'wp-plugin-filter' ); ?></h3>
+									<div class="wpf-toggle-list">
+										<label class="wpf-toggle-item">
+											<input type="checkbox" name="wpf_stealth_mode" value="1" <?php checked( $stealth_mode ); ?>>
+											<div>
+												<strong><?php echo esc_html__( 'Stealth Mode', 'wp-plugin-filter' ); ?></strong>
+												<p class="wpf-field-help">
+													<?php echo esc_html__( 'Hide WP Plugin Filter itself, its admin menu, and the Hidden tab from restricted users. Your account is automatically kept whitelisted to prevent lockout.', 'wp-plugin-filter' ); ?>
+												</p>
+											</div>
+										</label>
+
+										<label class="wpf-toggle-item">
+											<input type="checkbox" name="wpf_lock_protected_plugins" value="1" <?php checked( $lock_protected ); ?>>
+											<div>
+												<strong><?php echo esc_html__( 'Lock / Protect Hidden Plugins', 'wp-plugin-filter' ); ?></strong>
+												<p class="wpf-field-help">
+													<?php echo esc_html__( 'Block deactivation, deletion, and plugin file editing of hidden plugins for restricted users (including bulk actions and direct URLs).', 'wp-plugin-filter' ); ?>
+												</p>
+											</div>
+										</label>
+
+										<label class="wpf-toggle-item">
+											<input type="checkbox" name="wpf_hide_update_badges" value="1" <?php checked( $hide_update_badges ); ?>>
+											<div>
+												<strong><?php echo esc_html__( 'Hide Update Badges for Restricted Users', 'wp-plugin-filter' ); ?></strong>
+												<p class="wpf-field-help">
+													<?php echo esc_html__( 'Visually hide update nags for hidden plugins from restricted users without disabling real WordPress update checks or auto-updates. Authorized admins still see an update count badge on the Hidden tab.', 'wp-plugin-filter' ); ?>
+												</p>
+											</div>
+										</label>
+									</div>
+
+									<p class="wpf-emergency-note">
+										<?php
+										printf(
+											/* translators: %s: PHP constant definition code snippet. */
+											esc_html__( 'Emergency bypass: add %s to wp-config.php at any time to temporarily suspend all hiding, stealth, and lock rules.', 'wp-plugin-filter' ),
+											'<code>define( \'WPPF_DISABLE_HIDE\', true );</code>'
+										);
+										?>
+									</p>
+								</div>
+							</section>
+						<?php endif; ?>
+
+						<div class="wpf-submit-bar">
+							<?php submit_button( esc_html__( 'Save Settings', 'wp-plugin-filter' ), 'primary wpf-touch-btn', 'submit', false ); ?>
+						</div>
+					</form>
+				</div>
+
+				<!-- Accessible In-App Confirmation Modal -->
+				<dialog id="wpf-confirm-dialog" class="wpf-dialog" role="dialog" aria-modal="true" aria-labelledby="wpf-dialog-title" aria-describedby="wpf-dialog-message">
+					<div class="wpf-dialog-content">
+						<h3 id="wpf-dialog-title" class="wpf-dialog-title"></h3>
+						<p id="wpf-dialog-message" class="wpf-dialog-message"></p>
+						<div class="wpf-dialog-actions">
+							<button type="button" id="wpf-dialog-cancel" class="button button-secondary wpf-touch-btn">
+								<?php echo esc_html__( 'Cancel', 'wp-plugin-filter' ); ?>
+							</button>
+							<button type="button" id="wpf-dialog-confirm" class="button button-primary wpf-touch-btn">
+								<?php echo esc_html__( 'Confirm', 'wp-plugin-filter' ); ?>
+							</button>
+						</div>
+					</div>
+				</dialog>
+			</div>
+			<?php
+		}
+
+		/**
+		 * Render plugin checkboxes with active/inactive badge and version.
+		 *
+		 * @param array $plugins         Installed plugins from get_plugins().
+		 * @param array $plugins_to_hide Currently hidden plugin basenames.
+		 * @param array $active_plugins  Currently active plugin basenames.
+		 */
+		private static function render_plugin_checkboxes( $plugins, $plugins_to_hide, $active_plugins ) {
+			foreach ( $plugins as $plugin_file => $plugin_data ) {
+				$is_active = in_array( $plugin_file, $active_plugins, true );
+				$is_hidden = in_array( $plugin_file, $plugins_to_hide, true );
+				$version   = isset( $plugin_data['Version'] ) ? $plugin_data['Version'] : '';
+				?>
+				<label
+					class="wpf-plugin-item"
+					data-plugin-name="<?php echo esc_attr( strtolower( $plugin_data['Name'] ) ); ?>"
+					data-status="<?php echo $is_active ? 'active' : 'inactive'; ?>"
+				>
+					<input
+						type="checkbox"
+						name="wpf_plugins_to_hide[]"
+						value="<?php echo esc_attr( $plugin_file ); ?>"
+						<?php checked( $is_hidden ); ?>
+					>
+					<span class="wpf-plugin-meta">
+						<span class="wpf-plugin-name"><?php echo esc_html( $plugin_data['Name'] ); ?></span>
+						<?php if ( '' !== $version ) : ?>
+							<span class="wpf-plugin-version">v<?php echo esc_html( $version ); ?></span>
+						<?php endif; ?>
+					</span>
+					<span class="wpf-status-badge <?php echo $is_active ? 'is-active' : 'is-inactive'; ?>">
+						<?php echo $is_active ? esc_html__( 'Active', 'wp-plugin-filter' ) : esc_html__( 'Inactive', 'wp-plugin-filter' ); ?>
+					</span>
+				</label>
+				<?php
+			}
+		}
+
+		/**
+		 * Render existing custom plugin groups.
+		 *
+		 * @param array $groups  Saved custom plugin groups.
+		 * @param array $plugins Installed plugins.
+		 */
+		private static function render_plugin_groups( $groups, $plugins ) {
+			if ( empty( $groups ) ) {
+				return;
+			}
+
+			foreach ( array_values( $groups ) as $index => $group ) {
+				$name          = isset( $group['name'] ) ? $group['name'] : '';
+				$slug          = isset( $group['slug'] ) ? $group['slug'] : '';
+				$group_plugins = isset( $group['plugins'] ) && is_array( $group['plugins'] ) ? $group['plugins'] : array();
+				?>
+				<div class="wpf-group-item" data-group-index="<?php echo esc_attr( (string) $index ); ?>">
+					<div class="wpf-group-item-header">
+						<input
+							type="text"
+							class="wpf-input wpf-group-name-input"
+							name="wpf_plugin_groups[<?php echo esc_attr( (string) $index ); ?>][name]"
+							value="<?php echo esc_attr( $name ); ?>"
+							aria-label="<?php echo esc_attr__( 'Group name', 'wp-plugin-filter' ); ?>"
+							required
+						>
+						<input
+							type="hidden"
+							name="wpf_plugin_groups[<?php echo esc_attr( (string) $index ); ?>][slug]"
+							value="<?php echo esc_attr( $slug ); ?>"
+						>
+						<button type="button" class="button button-link-delete wpf-remove-group-btn wpf-touch-btn">
+							<?php echo esc_html__( 'Remove', 'wp-plugin-filter' ); ?>
+						</button>
+					</div>
+					<div class="wpf-group-plugins-grid">
+						<?php foreach ( $plugins as $plugin_file => $plugin_data ) : ?>
+							<label class="wpf-compact-check">
+								<input
+									type="checkbox"
+									name="wpf_plugin_groups[<?php echo esc_attr( (string) $index ); ?>][plugins][]"
+									value="<?php echo esc_attr( $plugin_file ); ?>"
+									<?php checked( in_array( $plugin_file, $group_plugins, true ) ); ?>
+								>
+								<span><?php echo esc_html( $plugin_data['Name'] ); ?></span>
+							</label>
+						<?php endforeach; ?>
+					</div>
+				</div>
+				<?php
+			}
+		}
+
+		/**
+		 * Render unused status group checkboxes.
+		 *
+		 * @param array $hide_unused_folders Saved hidden status keys.
+		 */
+		private static function render_folder_checkboxes( $hide_unused_folders ) {
+			$folders = array(
+				'active'               => __( 'Active Plugins', 'wp-plugin-filter' ),
+				'hidden'               => __( 'Hidden Plugins', 'wp-plugin-filter' ),
+				'inactive'             => __( 'Inactive', 'wp-plugin-filter' ),
+				'recently_activated'   => __( 'Recently Active', 'wp-plugin-filter' ),
+				'upgrade'              => __( 'Update Available', 'wp-plugin-filter' ),
+				'mustuse'              => __( 'Must-Use (mu-plugins)', 'wp-plugin-filter' ),
+				'dropins'              => __( 'Drop-ins', 'wp-plugin-filter' ),
+				'auto-update-enabled'  => __( 'Auto-updates Enabled', 'wp-plugin-filter' ),
+				'auto-update-disabled' => __( 'Auto-updates Disabled', 'wp-plugin-filter' ),
+			);
+
+			foreach ( $folders as $key => $label ) {
+				?>
+				<label class="wpf-folder-item">
+					<input
+						type="checkbox"
+						name="wpf_hide_unused_plugin_status[]"
+						value="<?php echo esc_attr( $key ); ?>"
+						<?php checked( in_array( $key, $hide_unused_folders, true ) ); ?>
+					>
+					<span><?php echo esc_html( $label ); ?></span>
+				</label>
+				<?php
+			}
+		}
+
+		/**
+		 * Render role checkboxes for "Hidden For Roles" visibility mode.
+		 *
+		 * @param array $hidden_for_roles Saved roles.
+		 */
+		private static function render_hidden_for_role_checkboxes( $hidden_for_roles ) {
+			$editable_roles = get_editable_roles();
+			foreach ( $editable_roles as $role_key => $role_data ) {
+				?>
+				<label class="wpf-folder-item">
+					<input
+						type="checkbox"
+						name="wpf_hidden_for_roles[]"
+						value="<?php echo esc_attr( $role_key ); ?>"
+						<?php checked( in_array( $role_key, $hidden_for_roles, true ) ); ?>
+					>
+					<span><?php echo esc_html( $role_data['name'] ); ?></span>
+				</label>
+				<?php
+			}
+		}
+
+		/**
+		 * Render administrator user checkboxes for whitelisting.
+		 *
+		 * @param int[] $whitelisted_users Saved whitelisted user IDs.
+		 */
+		private static function render_whitelisted_user_checkboxes( $whitelisted_users ) {
+			$admins          = get_users(
+				array(
+					'role'    => 'administrator',
+					'orderby' => 'display_name',
+					'order'   => 'ASC',
+					'fields'  => array( 'ID', 'display_name', 'user_login', 'user_email' ),
+				)
+			);
+			$current_user_id = get_current_user_id();
+
+			foreach ( $admins as $admin_user ) {
+				$uid     = absint( $admin_user->ID );
+				$is_self = ( $uid === $current_user_id );
+				?>
+				<label class="wpf-folder-item">
+					<input
+						type="checkbox"
+						name="wpf_whitelisted_users[]"
+						value="<?php echo esc_attr( (string) $uid ); ?>"
+						<?php checked( in_array( $uid, $whitelisted_users, true ) ); ?>
+					>
+					<span>
+						<strong><?php echo esc_html( $admin_user->display_name ); ?></strong>
+						<span class="wpf-muted">(<?php echo esc_html( $admin_user->user_login ); ?>)</span>
+						<?php if ( $is_self ) : ?>
+							<span class="wpf-status-badge is-active"><?php echo esc_html__( 'You', 'wp-plugin-filter' ); ?></span>
+						<?php endif; ?>
+					</span>
+				</label>
+				<?php
+			}
+		}
+
+		/**
+		 * Render role checkboxes for Access & Role Control.
+		 */
+		private static function render_role_checkboxes() {
+			$editable_roles = get_editable_roles();
+			$allowed_roles  = (array) WPPFilter_AdminSettings::get_option( 'wpf_allowed_roles', array() );
+
+			foreach ( $editable_roles as $role_key => $role_data ) {
+				if ( 'administrator' === $role_key ) {
+					?>
+					<label class="wpf-folder-item">
+						<input type="checkbox" checked disabled>
+						<span>
+							<strong><?php echo esc_html( $role_data['name'] ); ?></strong>
+							<span class="wpf-muted">(<?php echo esc_html__( 'Allowed by default', 'wp-plugin-filter' ); ?>)</span>
+						</span>
+					</label>
+					<?php
+					continue;
+				}
+				?>
+				<label class="wpf-folder-item">
+					<input
+						type="checkbox"
+						name="wpf_allowed_roles[]"
+						value="<?php echo esc_attr( $role_key ); ?>"
+						<?php checked( in_array( $role_key, $allowed_roles, true ) ); ?>
+					>
+					<span><?php echo esc_html( $role_data['name'] ); ?></span>
+				</label>
+				<?php
+			}
+		}
+	}
 }
