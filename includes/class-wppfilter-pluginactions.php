@@ -37,6 +37,7 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 			add_filter( 'handle_bulk_actions-plugins-network', array( $this, 'handle_bulk_actions' ), 10, 3 );
 			add_action( 'admin_init', array( $this, 'handle_individual_action' ) );
 			add_action( 'admin_init', array( $this, 'enforce_protected_plugin_locks' ), 1 );
+			add_action( 'wp_ajax_delete-plugin', array( $this, 'block_ajax_delete_protected_plugin' ), 1 );
 			add_action( 'admin_init', array( $this, 'redirect_restricted_plugins_page' ), 1 );
 			add_action( 'admin_menu', array( $this, 'hide_plugins_menu_for_restricted' ), 999 );
 			add_action( 'admin_menu', array( $this, 'adjust_restricted_update_badges' ), 999 );
@@ -438,12 +439,20 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 				return;
 			}
 
-			// Block plugin file editor for protected plugins.
+			// Block plugin file editor for protected plugins (including default first-plugin load).
 			if ( 'plugin-editor.php' === $pagenow ) {
 				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 				$requested_plugin = isset( $_REQUEST['plugin'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['plugin'] ) ) : '';
 				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 				$requested_file = isset( $_REQUEST['file'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['file'] ) ) : '';
+
+				if ( '' === $requested_plugin && '' === $requested_file ) {
+					if ( ! function_exists( 'get_plugins' ) ) {
+						require_once ABSPATH . 'wp-admin/includes/plugin.php';
+					}
+					$installed_keys   = array_keys( get_plugins() );
+					$requested_plugin = isset( $installed_keys[0] ) ? $installed_keys[0] : '';
+				}
 
 				foreach ( $protected as $protected_plugin ) {
 					$plugin_dir = dirname( $protected_plugin );
@@ -502,6 +511,36 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 					esc_html__( 'One or more selected plugins are protected and cannot be deactivated or deleted.', 'wp-plugin-filter' ),
 					esc_html__( 'Plugin Protected', 'wp-plugin-filter' ),
 					array( 'response' => 403 )
+				);
+			}
+		}
+
+		/**
+		 * Intercept WordPress core AJAX plugin deletion (wp_ajax_delete-plugin)
+		 * before core executes when a restricted user attempts to delete a protected plugin.
+		 */
+		public function block_ajax_delete_protected_plugin() {
+			if ( WPPFilter_AdminSettings::is_bypass_active() || ! WPPFilter_AdminSettings::is_lock_protected_enabled() ) {
+				return;
+			}
+
+			if ( ! WPPFilter_AdminSettings::is_user_restricted() ) {
+				return;
+			}
+
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$plugin = isset( $_POST['plugin'] ) ? sanitize_text_field( wp_unslash( $_POST['plugin'] ) ) : '';
+			if ( '' === $plugin ) {
+				return;
+			}
+
+			$protected = WPPFilter_AdminSettings::get_protected_plugins();
+			if ( in_array( $plugin, $protected, true ) ) {
+				wp_send_json_error(
+					array(
+						'errorMessage' => __( 'This plugin is protected and cannot be deleted.', 'wp-plugin-filter' ),
+					),
+					403
 				);
 			}
 		}

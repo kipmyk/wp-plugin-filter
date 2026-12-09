@@ -852,14 +852,21 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 			$new_notes = self::sanitize_plugin_notes( $raw_notes );
 			$set_opt( 'wpf_plugin_notes', $new_notes, false );
 
-			// Hidden plugins + activity log diff.
-			$prev_hidden = self::get_hidden_plugins();
+			// Hidden plugins + activity log diff (respecting $is_network inside admin-ajax.php).
+			if ( ! function_exists( 'get_plugins' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/plugin.php';
+			}
+			$installed_list  = array_keys( get_plugins() );
+			$prev_mode       = (string) $get_opt( 'wpf_filter_mode', 'blacklist' );
+			$prev_selected   = array_values( array_intersect( (array) $get_opt( 'wpf_plugins_to_hide', array() ), $installed_list ) );
+			$prev_hidden     = ( 'whitelist' === $prev_mode ) ? array_values( array_diff( $installed_list, $prev_selected ) ) : $prev_selected;
+
 			$raw_plugins = isset( $_POST['wpf_plugins_to_hide'] ) && is_array( $_POST['wpf_plugins_to_hide'] )
 				? array_map( 'sanitize_text_field', wp_unslash( $_POST['wpf_plugins_to_hide'] ) )
 				: array();
 			$new_select  = self::sanitize_plugins( $raw_plugins );
 			$set_opt( 'wpf_plugins_to_hide', $new_select );
-			$new_hidden  = self::get_hidden_plugins();
+			$new_hidden  = ( 'whitelist' === $new_filter_mode ) ? array_values( array_diff( $installed_list, $new_select ) ) : $new_select;
 
 			foreach ( array_diff( $new_hidden, $prev_hidden ) as $plugin_file ) {
 				WPPFilter_ActivityLog::record( 'hidden', $plugin_file, '', $is_network );
@@ -971,7 +978,7 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 				'is_hardened'       => ! empty( $hardening_arr ),
 				'whitelisted_users' => $new_whitelisted,
 				'menu_changed'      => $menu_changed,
-				'redirect_url'      => $menu_changed ? self::get_settings_page_url() : '',
+				'redirect_url'      => $menu_changed ? ( $is_network ? network_admin_url( ( 'plugins_submenu' === $get_opt( 'wpf_menu_position', 'top_level' ) ? 'plugins.php' : 'admin.php' ) . '?page=wp-plugin-filter' ) : self::get_settings_page_url() ) : '',
 			);
 
 			wp_send_json_success( $response );
@@ -1094,10 +1101,12 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 				return null === $autoload ? update_option( $name, $val ) : update_option( $name, $val, $autoload );
 			};
 
-			// Count matched vs skipped plugins (uninstalled plugins never touch the DB).
-			$raw_selected     = isset( $settings['wpf_plugins_to_hide'] ) && is_array( $settings['wpf_plugins_to_hide'] ) ? $settings['wpf_plugins_to_hide'] : array();
+			// Count matched vs skipped plugins (uninstalled plugins never touch the DB; filter non-scalars safely).
+			$raw_selected     = isset( $settings['wpf_plugins_to_hide'] ) && is_array( $settings['wpf_plugins_to_hide'] )
+				? array_values( array_filter( $settings['wpf_plugins_to_hide'], 'is_scalar' ) )
+				: array();
 			$clean_selected   = self::sanitize_plugins( $raw_selected );
-			$skipped_selected = max( 0, count( array_unique( $raw_selected ) ) - count( $clean_selected ) );
+			$skipped_selected = max( 0, count( array_unique( array_map( 'strval', $raw_selected ) ) ) - count( $clean_selected ) );
 
 			$raw_notes     = isset( $settings['wpf_plugin_notes'] ) && is_array( $settings['wpf_plugin_notes'] ) ? $settings['wpf_plugin_notes'] : array();
 			$clean_notes   = self::sanitize_plugin_notes( $raw_notes );
@@ -1160,10 +1169,14 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 				$message = __( 'Settings imported successfully.', 'wp-plugin-filter' );
 			}
 
+			$import_redirect = $is_network
+				? network_admin_url( ( 'plugins_submenu' === self::sanitize_menu_position( $settings['wpf_menu_position'] ?? 'top_level' ) ? 'plugins.php' : 'admin.php' ) . '?page=wp-plugin-filter' )
+				: self::get_settings_page_url();
+
 			wp_send_json_success(
 				array(
 					'message'      => $message,
-					'redirect_url' => self::get_settings_page_url(),
+					'redirect_url' => $import_redirect,
 				)
 			);
 		}
@@ -1198,6 +1211,9 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 			$sanitized = array();
 
 			foreach ( $notes as $plugin_file => $note_text ) {
+				if ( ! is_scalar( $plugin_file ) || ! is_scalar( $note_text ) ) {
+					continue;
+				}
 				$plugin_file = sanitize_text_field( (string) $plugin_file );
 				if ( ! in_array( $plugin_file, $installed, true ) ) {
 					continue;
@@ -1239,6 +1255,9 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 			$selected_plugins = array();
 
 			foreach ( $plugins as $plugin_file ) {
+				if ( ! is_scalar( $plugin_file ) ) {
+					continue;
+				}
 				$plugin_file = sanitize_text_field( (string) $plugin_file );
 				if ( in_array( $plugin_file, $allowed_plugins, true ) ) {
 					$selected_plugins[] = $plugin_file;
@@ -1384,8 +1403,11 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 			$valid_ids = array();
 			if ( is_array( $user_ids ) ) {
 				foreach ( $user_ids as $id ) {
+					if ( ! is_scalar( $id ) ) {
+						continue;
+					}
 					$id = absint( $id );
-					if ( $id > 0 && get_userdata( $id ) ) {
+					if ( $id > 0 && get_userdata( $id ) && user_can( $id, 'manage_options' ) ) {
 						$valid_ids[] = $id;
 					}
 				}
