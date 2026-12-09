@@ -868,7 +868,6 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 					$formatted = gmdate( 'Y-m-d H:i', $timestamp );
 				}
 				$plugin_name = isset( $entry['plugin_name'] ) && '' !== $entry['plugin_name'] ? $entry['plugin_name'] : $entry['plugin'];
-				$plugin_slug = isset( $entry['plugin'] ) ? $entry['plugin'] : '';
 				$user_login  = isset( $entry['user_login'] ) ? $entry['user_login'] : __( 'System', 'wp-plugin-filter' );
 				?>
 				<tr data-log-action="<?php echo esc_attr( $action ); ?>">
@@ -879,8 +878,7 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 						</span>
 					</td>
 					<td>
-						<div class="wpf-log-plugin-name"><?php echo esc_html( $plugin_name ); ?></div>
-						<code class="wpf-tech-pill"><?php echo esc_html( $plugin_slug ); ?></code>
+						<span class="wpf-log-plugin-name"><?php echo esc_html( $plugin_name ); ?></span>
 					</td>
 					<td class="wpf-mono-cell"><?php echo esc_html( $user_login ); ?></td>
 				</tr>
