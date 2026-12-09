@@ -36,6 +36,8 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 			add_filter( 'handle_bulk_actions-plugins-network', array( $this, 'handle_bulk_actions' ), 10, 3 );
 			add_action( 'admin_init', array( $this, 'handle_individual_action' ) );
 			add_action( 'admin_init', array( $this, 'enforce_protected_plugin_locks' ), 1 );
+			add_action( 'admin_init', array( $this, 'redirect_restricted_plugins_page' ), 1 );
+			add_action( 'admin_menu', array( $this, 'hide_plugins_menu_for_restricted' ), 999 );
 			add_action( 'admin_menu', array( $this, 'adjust_restricted_update_badges' ), 999 );
 			add_action( 'load-plugins.php', array( $this, 'suppress_restricted_plugin_update_rows' ) );
 		}
@@ -488,6 +490,36 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 					array( 'response' => 403 )
 				);
 			}
+		}
+
+		/**
+		 * Remove the Plugins sidebar menu item for restricted users when enabled.
+		 */
+		public function hide_plugins_menu_for_restricted() {
+			if ( ! WPPFilter_AdminSettings::is_hide_plugins_menu_enabled() || ! WPPFilter_AdminSettings::is_user_restricted() ) {
+				return;
+			}
+
+			remove_menu_page( 'plugins.php' );
+		}
+
+		/**
+		 * Redirect restricted users away from plugins.php to the Dashboard when enabled.
+		 */
+		public function redirect_restricted_plugins_page() {
+			global $pagenow;
+
+			if ( 'plugins.php' !== $pagenow || wp_doing_ajax() || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
+				return;
+			}
+
+			if ( ! WPPFilter_AdminSettings::is_hide_plugins_menu_enabled() || ! WPPFilter_AdminSettings::is_user_restricted() ) {
+				return;
+			}
+
+			$destination = WPPFilter_AdminSettings::is_network_mode() ? network_admin_url() : admin_url();
+			wp_safe_redirect( $destination );
+			exit;
 		}
 
 		/**

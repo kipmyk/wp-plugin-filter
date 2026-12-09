@@ -22,6 +22,7 @@ $wppfilter_options = array(
 	'wpf_stealth_mode',
 	'wpf_lock_protected_plugins',
 	'wpf_hide_update_badges',
+	'wpf_hide_plugins_menu',
 	'wpf_menu_position',
 	'wpf_plugin_groups',
 	'wpf_activity_log',

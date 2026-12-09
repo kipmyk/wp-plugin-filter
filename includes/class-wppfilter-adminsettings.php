@@ -308,6 +308,15 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 		}
 
 		/**
+		 * Whether Hide Plugins Menu & Redirect plugins.php is enabled for restricted users.
+		 *
+		 * @return bool
+		 */
+		public static function is_hide_plugins_menu_enabled() {
+			return ! self::is_bypass_active() && (bool) self::get_option( 'wpf_hide_plugins_menu', false );
+		}
+
+		/**
 		 * Determine whether plugins should be hidden on plugins.php for the given user.
 		 *
 		 * @param int $user_id Optional user ID. Defaults to current user.
@@ -667,6 +676,16 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 
 			register_setting(
 				'wpf_custom_plugin_filter_group',
+				'wpf_hide_plugins_menu',
+				array(
+					'type'              => 'boolean',
+					'sanitize_callback' => array( __CLASS__, 'sanitize_hide_plugins_menu' ),
+					'default'           => false,
+				)
+			);
+
+			register_setting(
+				'wpf_custom_plugin_filter_group',
 				'wpf_menu_position',
 				array(
 					'type'              => 'string',
@@ -720,6 +739,9 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 
 			$raw_hide_updates = ! empty( $_POST['wpf_hide_update_badges'] );
 			update_site_option( 'wpf_hide_update_badges', $raw_hide_updates );
+
+			$raw_hide_menu = ! empty( $_POST['wpf_hide_plugins_menu'] );
+			update_site_option( 'wpf_hide_plugins_menu', $raw_hide_menu );
 
 			$redirect_url = add_query_arg( 'wpf_updated', '1', self::get_settings_page_url() );
 			wp_safe_redirect( $redirect_url );
@@ -799,13 +821,15 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 				$set_opt( 'wpf_menu_position', $new_menu_pos );
 				$menu_changed = ( $prev_menu_pos !== $new_menu_pos );
 
-				$new_stealth = ! empty( $_POST['wpf_stealth_mode'] );
-				$new_lock    = ! empty( $_POST['wpf_lock_protected_plugins'] );
-				$new_updates = ! empty( $_POST['wpf_hide_update_badges'] );
+				$new_stealth   = ! empty( $_POST['wpf_stealth_mode'] );
+				$new_lock      = ! empty( $_POST['wpf_lock_protected_plugins'] );
+				$new_updates   = ! empty( $_POST['wpf_hide_update_badges'] );
+				$new_hide_menu = ! empty( $_POST['wpf_hide_plugins_menu'] );
 
 				$set_opt( 'wpf_stealth_mode', $new_stealth );
 				$set_opt( 'wpf_lock_protected_plugins', $new_lock );
 				$set_opt( 'wpf_hide_update_badges', $new_updates );
+				$set_opt( 'wpf_hide_plugins_menu', $new_hide_menu );
 
 				if ( ! $is_network ) {
 					$raw_vis_mode = isset( $_POST['wpf_visibility_mode'] )
@@ -841,12 +865,16 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 			$stealth_now   = (bool) $get_opt( 'wpf_stealth_mode', false );
 			$lock_now      = (bool) $get_opt( 'wpf_lock_protected_plugins', false );
 			$updates_now   = (bool) $get_opt( 'wpf_hide_update_badges', false );
+			$hide_menu_now = (bool) $get_opt( 'wpf_hide_plugins_menu', false );
 			$hardening_arr = array();
 			if ( $stealth_now ) {
 				$hardening_arr[] = __( 'Stealth', 'wp-plugin-filter' );
 			}
 			if ( $lock_now ) {
 				$hardening_arr[] = __( 'Locked', 'wp-plugin-filter' );
+			}
+			if ( $hide_menu_now ) {
+				$hardening_arr[] = __( 'Menu Hidden', 'wp-plugin-filter' );
 			}
 			if ( $updates_now ) {
 				$hardening_arr[] = __( 'Quiet Updates', 'wp-plugin-filter' );
@@ -1048,9 +1076,11 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 			// phpcs:ignore WordPress.Security.NonceVerification.Missing
 			$enabling_lock = ! empty( $_POST['wpf_lock_protected_plugins'] );
 			// phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$enabling_hide_menu = ! empty( $_POST['wpf_hide_plugins_menu'] );
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing
 			$visibility_mode = isset( $_POST['wpf_visibility_mode'] ) ? sanitize_text_field( wp_unslash( $_POST['wpf_visibility_mode'] ) ) : '';
 
-			$needs_self_guard = ( ! empty( $valid_ids ) || $enabling_stealth || $enabling_lock || 'non_whitelisted' === $visibility_mode );
+			$needs_self_guard = ( ! empty( $valid_ids ) || $enabling_stealth || $enabling_lock || $enabling_hide_menu || 'non_whitelisted' === $visibility_mode );
 
 			if ( $needs_self_guard && $current_user_id > 0 && ! in_array( $current_user_id, $valid_ids, true ) ) {
 				$valid_ids[] = $current_user_id;
@@ -1145,6 +1175,19 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 		public static function sanitize_hide_update_badges( $value ) {
 			if ( ! self::can_manage_security_settings() ) {
 				return (bool) self::get_option( 'wpf_hide_update_badges', false );
+			}
+			return ! empty( $value );
+		}
+
+		/**
+		 * Sanitize hide plugins menu checkbox.
+		 *
+		 * @param mixed $value Submitted value.
+		 * @return bool
+		 */
+		public static function sanitize_hide_plugins_menu( $value ) {
+			if ( ! self::can_manage_security_settings() ) {
+				return (bool) self::get_option( 'wpf_hide_plugins_menu', false );
 			}
 			return ! empty( $value );
 		}
