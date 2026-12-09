@@ -69,9 +69,9 @@ function wppfilter_enqueue_scripts( $hook_suffix ) {
 			'wppfilter-script',
 			'wppfilterL10n',
 			array(
-				'confirmResetTitle'    => __( 'Reset Hidden Plugins?', 'wp-plugin-filter' ),
-				'confirmResetMessage'  => __( 'This will uncheck all currently hidden plugins. Click Save Settings afterward to apply the change.', 'wp-plugin-filter' ),
-				'confirmResetAction'   => __( 'Reset Hidden', 'wp-plugin-filter' ),
+				'confirmResetTitle'    => __( 'Clear Selected Plugins?', 'wp-plugin-filter' ),
+				'confirmResetMessage'  => __( 'This will uncheck all currently selected plugins. Click Save Settings afterward to apply the change.', 'wp-plugin-filter' ),
+				'confirmResetAction'   => __( 'Clear Selection', 'wp-plugin-filter' ),
 				'confirmDeleteGroup'   => __( 'Remove this custom plugin group?', 'wp-plugin-filter' ),
 				'confirmDeleteMessage' => __( 'The plugins in this group will not be deactivated or deleted—only the custom tab will be removed.', 'wp-plugin-filter' ),
 				'confirmDeleteAction'  => __( 'Remove Group', 'wp-plugin-filter' ),

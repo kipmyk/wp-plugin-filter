@@ -201,11 +201,13 @@ class WPPluginFilterAdmin {
 	}
 
 	updateHiddenCount() {
-		if (!this.hiddenCountEl) {
-			return;
-		}
 		const count = this.pluginCheckboxes.filter((cb) => cb.checked).length;
-		this.hiddenCountEl.textContent = String(count);
+		if (this.hiddenCountEl) {
+			this.hiddenCountEl.textContent = String(count);
+		}
+		if (this.resetHiddenBtn) {
+			this.resetHiddenBtn.disabled = count === 0;
+		}
 	}
 
 	updateSelectAllState() {

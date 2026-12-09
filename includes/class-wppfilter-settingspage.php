@@ -154,11 +154,19 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 								</label>
 
 								<div class="wpf-preset-buttons">
-									<button type="button" id="wpf-preset-hide-inactive" class="button button-secondary wpf-touch-btn">
-										<?php echo esc_html__( 'Hide All Inactive', 'wp-plugin-filter' ); ?>
-									</button>
-									<button type="button" id="wpf-preset-reset-hidden" class="button button-secondary wpf-touch-btn">
-										<?php echo esc_html__( 'Reset Hidden', 'wp-plugin-filter' ); ?>
+									<?php if ( $inactive_count > 0 ) : ?>
+										<button type="button" id="wpf-preset-hide-inactive" class="button button-secondary wpf-touch-btn">
+											<?php
+											printf(
+												/* translators: %d: number of inactive plugins. */
+												esc_html__( 'Select Inactive (%d)', 'wp-plugin-filter' ),
+												(int) $inactive_count
+											);
+											?>
+										</button>
+									<?php endif; ?>
+									<button type="button" id="wpf-preset-reset-hidden" class="button button-secondary wpf-touch-btn" <?php disabled( empty( $plugins_to_hide ) ); ?>>
+										<?php echo esc_html__( 'Clear Selection', 'wp-plugin-filter' ); ?>
 									</button>
 								</div>
 							</div>
