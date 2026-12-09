@@ -13,6 +13,8 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 
 $wppfilter_options = array(
 	'wpf_plugins_to_hide',
+	'wpf_filter_mode',
+	'wpf_plugin_notes',
 	'wpf_hide_unused_plugin_status',
 	'wpf_hidden_tab_position',
 	'wpf_allowed_roles',
@@ -22,6 +24,7 @@ $wppfilter_options = array(
 	'wpf_stealth_mode',
 	'wpf_lock_protected_plugins',
 	'wpf_hide_update_badges',
+	'wpf_hide_plugins_menu',
 	'wpf_menu_position',
 	'wpf_plugin_groups',
 	'wpf_activity_log',

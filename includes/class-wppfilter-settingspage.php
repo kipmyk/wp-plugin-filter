@@ -38,7 +38,12 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 
 			$plugins_to_hide     = (array) WPPFilter_AdminSettings::get_option( 'wpf_plugins_to_hide', array() );
 			$plugins_to_hide     = array_values( array_intersect( $plugins_to_hide, array_keys( $plugins ) ) );
-			$all_hidden          = ! empty( $plugins ) && count( $plugins_to_hide ) === count( $plugins );
+			$filter_mode         = WPPFilter_AdminSettings::get_filter_mode();
+			$plugin_notes        = WPPFilter_AdminSettings::get_plugin_notes();
+			$effective_hidden    = ( 'whitelist' === $filter_mode )
+				? array_values( array_diff( array_keys( $plugins ), $plugins_to_hide ) )
+				: $plugins_to_hide;
+			$all_selected        = ! empty( $plugins ) && count( $plugins_to_hide ) === count( $plugins );
 			$hide_unused_folders = (array) WPPFilter_AdminSettings::get_option( 'wpf_hide_unused_plugin_status', array() );
 			$hidden_tab_position = (string) WPPFilter_AdminSettings::get_option( 'wpf_hidden_tab_position', 'after_active' );
 			$menu_position       = (string) WPPFilter_AdminSettings::get_option( 'wpf_menu_position', 'top_level' );
@@ -50,6 +55,7 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 			$stealth_mode       = (bool) WPPFilter_AdminSettings::get_option( 'wpf_stealth_mode', false );
 			$lock_protected     = (bool) WPPFilter_AdminSettings::get_option( 'wpf_lock_protected_plugins', false );
 			$hide_update_badges = (bool) WPPFilter_AdminSettings::get_option( 'wpf_hide_update_badges', false );
+			$hide_plugins_menu  = (bool) WPPFilter_AdminSettings::get_option( 'wpf_hide_plugins_menu', false );
 			$activity_entries   = $can_manage_security ? WPPFilter_ActivityLog::get_entries( 100 ) : array();
 
 			$active_count   = 0;
@@ -71,15 +77,19 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 				: admin_url( 'admin-post.php' );
 
 			$total_plugins  = count( $plugins );
-			$hidden_count   = count( $plugins_to_hide );
+			$hidden_count   = count( $effective_hidden );
 			$visible_count  = max( 0, $total_plugins - $hidden_count );
 			$groups_count   = count( $plugin_groups );
+			$notes_count    = count( $plugin_notes );
 			$hardening_tags = array();
 			if ( $stealth_mode ) {
 				$hardening_tags[] = __( 'Stealth', 'wp-plugin-filter' );
 			}
 			if ( $lock_protected ) {
 				$hardening_tags[] = __( 'Locked', 'wp-plugin-filter' );
+			}
+			if ( $hide_plugins_menu ) {
+				$hardening_tags[] = __( 'Menu Hidden', 'wp-plugin-filter' );
 			}
 			if ( $hide_update_badges ) {
 				$hardening_tags[] = __( 'Quiet Updates', 'wp-plugin-filter' );
@@ -185,6 +195,23 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 								<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
 								<span><?php echo esc_html__( 'Custom Tabs', 'wp-plugin-filter' ); ?></span>
 							</button>
+							<button
+								type="button"
+								role="tab"
+								id="wpf-tab-btn-notes"
+								class="wpf-nav-tab"
+								aria-selected="false"
+								aria-controls="wpf-panel-notes"
+								data-tab="notes"
+								data-title="<?php echo esc_attr__( 'Plugin Notes', 'wp-plugin-filter' ); ?>"
+								data-subtitle="<?php echo esc_attr__( 'Attach private admin reminders to plugins (displayed inline on the Plugins screen).', 'wp-plugin-filter' ); ?>"
+							>
+								<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+								<span><?php echo esc_html__( 'Plugin Notes', 'wp-plugin-filter' ); ?></span>
+								<?php if ( $notes_count > 0 ) : ?>
+									<span class="wpf-tab-count" id="wpf-notes-tab-count"><?php echo esc_html( (string) $notes_count ); ?></span>
+								<?php endif; ?>
+							</button>
 
 							<div class="wpf-nav-group-label"><?php echo esc_html__( 'Configuration', 'wp-plugin-filter' ); ?></div>
 							<button
@@ -236,6 +263,22 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 									<?php endif; ?>
 								</button>
 							<?php endif; ?>
+
+							<div class="wpf-nav-group-label"><?php echo esc_html__( 'Resources', 'wp-plugin-filter' ); ?></div>
+							<button
+								type="button"
+								role="tab"
+								id="wpf-tab-btn-about"
+								class="wpf-nav-tab"
+								aria-selected="false"
+								aria-controls="wpf-panel-about"
+								data-tab="about"
+								data-title="<?php echo esc_attr__( 'About & Support', 'wp-plugin-filter' ); ?>"
+								data-subtitle="<?php echo esc_attr__( 'Plugin information, documentation, WordPress.org links, and issue reporting.', 'wp-plugin-filter' ); ?>"
+							>
+								<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+								<span><?php echo esc_html__( 'About & Support', 'wp-plugin-filter' ); ?></span>
+							</button>
 						</div>
 						<div class="wpf-sidebar-footer">
 							<span class="wpf-version-badge">v<?php echo esc_html( WPPFILTER_VERSION ); ?></span>
@@ -258,10 +301,28 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 
 						<!-- Tab 1: Manage Hidden Plugins -->
 						<section id="wpf-panel-plugins" class="wpf-card wpf-tab-panel" role="tabpanel" aria-labelledby="wpf-tab-btn-plugins" data-tab-panel="plugins">
-							<div class="wpf-card-header">
+							<div class="wpf-card-header-row">
 								<div>
 									<h2 class="wpf-card-title"><?php echo esc_html__( 'Manage Hidden Plugins', 'wp-plugin-filter' ); ?></h2>
-									<p class="wpf-card-desc"><?php echo esc_html__( 'Select plugins to hide from the Plugins list. Hidden plugins remain active and functional.', 'wp-plugin-filter' ); ?></p>
+									<p class="wpf-card-desc" id="wpf-mode-desc">
+										<?php
+										if ( 'whitelist' === $filter_mode ) {
+											echo esc_html__( 'Whitelist mode: ONLY checked plugins remain visible on the Plugins list; all unchecked plugins are hidden.', 'wp-plugin-filter' );
+										} else {
+											echo esc_html__( 'Blacklist mode: Checked plugins are hidden from the Plugins list while staying active and functional.', 'wp-plugin-filter' );
+										}
+										?>
+									</p>
+								</div>
+								<div class="wpf-mode-switch" role="radiogroup" aria-label="<?php echo esc_attr__( 'Filter Mode', 'wp-plugin-filter' ); ?>">
+									<label class="wpf-mode-option <?php echo ( 'blacklist' === $filter_mode ) ? 'is-active' : ''; ?>">
+										<input type="radio" name="wpf_filter_mode" value="blacklist" <?php checked( $filter_mode, 'blacklist' ); ?>>
+										<span><?php echo esc_html__( 'Blacklist (Hide Checked)', 'wp-plugin-filter' ); ?></span>
+									</label>
+									<label class="wpf-mode-option <?php echo ( 'whitelist' === $filter_mode ) ? 'is-active' : ''; ?>">
+										<input type="radio" name="wpf_filter_mode" value="whitelist" <?php checked( $filter_mode, 'whitelist' ); ?>>
+										<span><?php echo esc_html__( 'Whitelist (Show Only Checked)', 'wp-plugin-filter' ); ?></span>
+									</label>
 								</div>
 							</div>
 
@@ -303,7 +364,7 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 
 							<div class="wpf-presets-bar">
 								<label for="toggle_select_all" class="wpf-inline-label">
-									<input type="checkbox" id="toggle_select_all" <?php checked( $all_hidden ); ?>>
+									<input type="checkbox" id="toggle_select_all" <?php checked( $all_selected ); ?>>
 									<span><?php echo esc_html__( 'Select All Visible', 'wp-plugin-filter' ); ?></span>
 								</label>
 
@@ -386,6 +447,32 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 							</template>
 						</section>
 
+						<!-- Tab 2b: Private Plugin Notes -->
+						<section id="wpf-panel-notes" class="wpf-card wpf-tab-panel" role="tabpanel" aria-labelledby="wpf-tab-btn-notes" data-tab-panel="notes" hidden>
+							<h2 class="wpf-card-title"><?php echo esc_html__( 'Private Plugin Notes', 'wp-plugin-filter' ); ?></h2>
+							<p class="wpf-card-desc"><?php echo esc_html__( 'Add short reminders for yourself or team members (max 240 characters). Notes appear inline under each plugin on the Plugins screen and are stored in a single non-autoloaded option with zero frontend overhead.', 'wp-plugin-filter' ); ?></p>
+
+							<div class="wpf-toolbar">
+								<div class="wpf-search-wrap">
+									<label for="wpf-notes-search" class="screen-reader-text"><?php echo esc_html__( 'Search plugin notes', 'wp-plugin-filter' ); ?></label>
+									<input
+										type="search"
+										id="wpf-notes-search"
+										class="wpf-input"
+										placeholder="<?php echo esc_attr__( 'Search plugins to add or edit a note...', 'wp-plugin-filter' ); ?>"
+										autocomplete="off"
+									>
+								</div>
+							</div>
+
+							<div class="wpf-notes-list" id="wpf-notes-list">
+								<?php self::render_plugin_note_inputs( $plugins, $plugin_notes ); ?>
+							</div>
+							<p id="wpf-empty-notes-search" class="wpf-empty-state" hidden>
+								<?php echo esc_html__( 'No plugins match the current search.', 'wp-plugin-filter' ); ?>
+							</p>
+						</section>
+
 						<!-- Tab 3: Display & Menu Options -->
 						<section id="wpf-panel-display" class="wpf-card wpf-tab-panel" role="tabpanel" aria-labelledby="wpf-tab-btn-display" data-tab-panel="display" hidden>
 							<h2 class="wpf-card-title"><?php echo esc_html__( 'Plugin List Display & Menu Placement', 'wp-plugin-filter' ); ?></h2>
@@ -431,6 +518,29 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 									<?php self::render_folder_checkboxes( $hide_unused_folders ); ?>
 								</div>
 							</div>
+
+							<?php if ( $can_manage_security ) : ?>
+								<div class="wpf-subsection">
+									<h3 class="wpf-subsection-title"><?php echo esc_html__( 'Export & Import Settings (JSON)', 'wp-plugin-filter' ); ?></h3>
+									<p class="wpf-card-desc">
+										<?php echo esc_html__( 'Export your plugin filter rules, custom tabs, and notes as JSON to reuse across client sites. On import, plugins not installed on the target site are skipped automatically and your admin account stays whitelisted.', 'wp-plugin-filter' ); ?>
+									</p>
+									<div class="wpf-export-import-bar">
+										<button type="button" id="wpf-export-btn" class="wpf-btn wpf-btn-secondary wpf-touch-btn">
+											<svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+											<span><?php echo esc_html__( 'Export JSON', 'wp-plugin-filter' ); ?></span>
+										</button>
+										<div class="wpf-import-controls">
+											<label for="wpf-import-file" class="screen-reader-text"><?php echo esc_html__( 'Select JSON settings file to import', 'wp-plugin-filter' ); ?></label>
+											<input type="file" id="wpf-import-file" class="wpf-file-input" accept=".json,application/json">
+											<button type="button" id="wpf-import-btn" class="wpf-btn wpf-btn-secondary wpf-touch-btn" disabled>
+												<svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+												<span><?php echo esc_html__( 'Import JSON', 'wp-plugin-filter' ); ?></span>
+											</button>
+										</div>
+									</div>
+								</div>
+							<?php endif; ?>
 						</section>
 
 						<!-- Tab 4: Agency Handoff, Visibility & Security -->
@@ -496,6 +606,16 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 												<strong><?php echo esc_html__( 'Lock / Protect Hidden Plugins', 'wp-plugin-filter' ); ?></strong>
 												<p class="wpf-field-help">
 													<?php echo esc_html__( 'Block deactivation, deletion, and plugin file editing of hidden plugins for restricted users (including bulk actions and direct URLs).', 'wp-plugin-filter' ); ?>
+												</p>
+											</div>
+										</label>
+
+										<label class="wpf-toggle-item">
+											<input type="checkbox" name="wpf_hide_plugins_menu" value="1" <?php checked( $hide_plugins_menu ); ?>>
+											<div>
+												<strong><?php echo esc_html__( 'Hide Plugins Menu & Redirect plugins.php', 'wp-plugin-filter' ); ?></strong>
+												<p class="wpf-field-help">
+													<?php echo esc_html__( 'Remove the Plugins menu item from the sidebar and redirect direct visits to plugins.php back to the Dashboard for restricted users. Whitelisted administrators and WPPF_DISABLE_HIDE always bypass this rule.', 'wp-plugin-filter' ); ?>
 												</p>
 											</div>
 										</label>
@@ -589,6 +709,63 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 							<?php endif; ?>
 						</section>
 					<?php endif; ?>
+
+					<!-- Tab 6: About & Support -->
+					<section id="wpf-panel-about" class="wpf-card wpf-tab-panel" role="tabpanel" aria-labelledby="wpf-tab-btn-about" data-tab-panel="about" hidden>
+						<h2 class="wpf-card-title"><?php echo esc_html__( 'About WP Plugin Filter', 'wp-plugin-filter' ); ?></h2>
+						<p class="wpf-card-desc">
+							<?php echo esc_html__( 'WP Plugin Filter is a lightweight, zero-bloat plugin manager built for WordPress administrators, agencies, and freelancers. Hidden plugins stay active while keeping client dashboards clean and protected.', 'wp-plugin-filter' ); ?>
+						</p>
+
+						<div class="wpf-about-meta-grid">
+							<div class="wpf-about-meta-card">
+								<span class="wpf-subsection-title"><?php echo esc_html__( 'Plugin Version', 'wp-plugin-filter' ); ?></span>
+								<strong class="wpf-mono">v<?php echo esc_html( WPPFILTER_VERSION ); ?></strong>
+							</div>
+							<div class="wpf-about-meta-card">
+								<span class="wpf-subsection-title"><?php echo esc_html__( 'WordPress Runtime', 'wp-plugin-filter' ); ?></span>
+								<strong class="wpf-mono"><?php echo esc_html( get_bloginfo( 'version' ) ); ?></strong>
+							</div>
+							<div class="wpf-about-meta-card">
+								<span class="wpf-subsection-title"><?php echo esc_html__( 'PHP Runtime', 'wp-plugin-filter' ); ?></span>
+								<strong class="wpf-mono"><?php echo esc_html( PHP_VERSION ); ?></strong>
+							</div>
+							<div class="wpf-about-meta-card">
+								<span class="wpf-subsection-title"><?php echo esc_html__( 'Author', 'wp-plugin-filter' ); ?></span>
+								<a href="https://mike.co.ke/" target="_blank" rel="noopener noreferrer" class="wpf-about-inline-link">Mike Kipruto</a>
+							</div>
+						</div>
+
+						<div class="wpf-subsection">
+							<h3 class="wpf-subsection-title"><?php echo esc_html__( 'Documentation, Support & Feedback', 'wp-plugin-filter' ); ?></h3>
+							<div class="wpf-resource-grid">
+								<a class="wpf-resource-card" href="https://mike.co.ke/wordpress/getting-started-with-wp-plugin-filter/" target="_blank" rel="noopener noreferrer">
+									<strong><?php echo esc_html__( 'Getting Started Guide', 'wp-plugin-filter' ); ?></strong>
+									<span><?php echo esc_html__( 'Step-by-step instructions for hiding plugins, custom tabs, and menu placement.', 'wp-plugin-filter' ); ?></span>
+								</a>
+								<a class="wpf-resource-card" href="https://mike.co.ke/wordpress/how-to-use-wp-plugin-filter/" target="_blank" rel="noopener noreferrer">
+									<strong><?php echo esc_html__( 'Agency Handoff Playbook', 'wp-plugin-filter' ); ?></strong>
+									<span><?php echo esc_html__( 'Configure whitelisted admins, Stealth Mode, plugin locking, and Activity Log monitoring.', 'wp-plugin-filter' ); ?></span>
+								</a>
+								<a class="wpf-resource-card" href="https://wordpress.org/plugins/wp-plugin-filter/" target="_blank" rel="noopener noreferrer">
+									<strong><?php echo esc_html__( 'WordPress.org Plugin Page', 'wp-plugin-filter' ); ?></strong>
+									<span><?php echo esc_html__( 'View releases, changelog, and leave a review on WordPress.org.', 'wp-plugin-filter' ); ?></span>
+								</a>
+								<a class="wpf-resource-card" href="https://wordpress.org/support/plugin/wp-plugin-filter/#new-topic-0" target="_blank" rel="noopener noreferrer">
+									<strong><?php echo esc_html__( 'WordPress.org Support Forum', 'wp-plugin-filter' ); ?></strong>
+									<span><?php echo esc_html__( 'Browse support discussions or post a question to the community.', 'wp-plugin-filter' ); ?></span>
+								</a>
+								<a class="wpf-resource-card" href="https://github.com/kipmyk/wp-plugin-filter/issues/new" target="_blank" rel="noopener noreferrer">
+									<strong><?php echo esc_html__( 'Report a Bug or Request a Feature', 'wp-plugin-filter' ); ?></strong>
+									<span><?php echo esc_html__( 'Submit bug reports or feature suggestions directly on GitHub.', 'wp-plugin-filter' ); ?></span>
+								</a>
+								<a class="wpf-resource-card" href="https://github.com/kipmyk/wp-plugin-filter" target="_blank" rel="noopener noreferrer">
+									<strong><?php echo esc_html__( 'GitHub Repository', 'wp-plugin-filter' ); ?></strong>
+									<span><?php echo esc_html__( 'Inspect source code, open issues, and upcoming releases.', 'wp-plugin-filter' ); ?></span>
+								</a>
+							</div>
+						</div>
+					</section>
 					</main>
 				</div>
 
@@ -620,13 +797,14 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 		 */
 		private static function render_plugin_checkboxes( $plugins, $plugins_to_hide, $active_plugins ) {
 			foreach ( $plugins as $plugin_file => $plugin_data ) {
-				$is_active = in_array( $plugin_file, $active_plugins, true );
-				$is_hidden = in_array( $plugin_file, $plugins_to_hide, true );
-				$version   = isset( $plugin_data['Version'] ) ? $plugin_data['Version'] : '';
+				$is_active   = in_array( $plugin_file, $active_plugins, true );
+				$is_hidden   = in_array( $plugin_file, $plugins_to_hide, true );
+				$plugin_name = isset( $plugin_data['Name'] ) && '' !== (string) $plugin_data['Name'] ? (string) $plugin_data['Name'] : (string) $plugin_file;
+				$version     = isset( $plugin_data['Version'] ) ? (string) $plugin_data['Version'] : '';
 				?>
 				<label
 					class="wpf-plugin-item"
-					data-plugin-name="<?php echo esc_attr( strtolower( $plugin_data['Name'] ) ); ?>"
+					data-plugin-name="<?php echo esc_attr( strtolower( $plugin_name ) ); ?>"
 					data-status="<?php echo $is_active ? 'active' : 'inactive'; ?>"
 				>
 					<input
@@ -636,7 +814,7 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 						<?php checked( $is_hidden ); ?>
 					>
 					<span class="wpf-plugin-meta">
-						<span class="wpf-plugin-name"><?php echo esc_html( $plugin_data['Name'] ); ?></span>
+						<span class="wpf-plugin-name"><?php echo esc_html( $plugin_name ); ?></span>
 						<?php if ( '' !== $version ) : ?>
 							<span class="wpf-plugin-version">v<?php echo esc_html( $version ); ?></span>
 						<?php endif; ?>
@@ -645,6 +823,39 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 						<?php echo $is_active ? esc_html__( 'Active', 'wp-plugin-filter' ) : esc_html__( 'Inactive', 'wp-plugin-filter' ); ?>
 					</span>
 				</label>
+				<?php
+			}
+		}
+
+		/**
+		 * Render private note inputs for installed plugins.
+		 *
+		 * @param array $plugins      Installed plugins from get_plugins().
+		 * @param array $plugin_notes Saved plugin notes associative array.
+		 */
+		private static function render_plugin_note_inputs( $plugins, $plugin_notes ) {
+			foreach ( $plugins as $plugin_file => $plugin_data ) {
+				$plugin_name = isset( $plugin_data['Name'] ) && '' !== (string) $plugin_data['Name'] ? (string) $plugin_data['Name'] : (string) $plugin_file;
+				$note_val    = isset( $plugin_notes[ $plugin_file ] ) ? (string) $plugin_notes[ $plugin_file ] : '';
+				$input_id    = 'wpf-note-' . md5( (string) $plugin_file );
+				?>
+				<div class="wpf-note-row" data-note-plugin="<?php echo esc_attr( strtolower( $plugin_name ) ); ?>">
+					<label for="<?php echo esc_attr( $input_id ); ?>" class="wpf-note-label">
+						<span class="wpf-plugin-name"><?php echo esc_html( $plugin_name ); ?></span>
+						<?php if ( ! empty( $plugin_data['Version'] ) ) : ?>
+							<span class="wpf-plugin-version">v<?php echo esc_html( $plugin_data['Version'] ); ?></span>
+						<?php endif; ?>
+					</label>
+					<input
+						type="text"
+						id="<?php echo esc_attr( $input_id ); ?>"
+						class="wpf-input"
+						name="wpf_plugin_notes[<?php echo esc_attr( $plugin_file ); ?>]"
+						value="<?php echo esc_attr( $note_val ); ?>"
+						maxlength="240"
+						placeholder="<?php echo esc_attr__( 'e.g. Do not deactivate — required for caching or checkout', 'wp-plugin-filter' ); ?>"
+					>
+				</div>
 				<?php
 			}
 		}

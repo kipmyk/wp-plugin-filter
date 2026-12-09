@@ -37,6 +37,13 @@ class WPPluginFilterAdmin {
 		this.filterPillHidden = document.getElementById('wpf-filter-pill-hidden');
 		this.activeFilter = 'all';
 
+		// Filter mode & Plugin notes
+		this.filterModeRadios = Array.from(document.querySelectorAll('input[name="wpf_filter_mode"]'));
+		this.modeDescEl = document.getElementById('wpf-mode-desc');
+		this.notesSearchInput = document.getElementById('wpf-notes-search');
+		this.noteRows = Array.from(document.querySelectorAll('.wpf-note-row[data-note-plugin]'));
+		this.emptyNotesSearchEl = document.getElementById('wpf-empty-notes-search');
+
 		// Presets
 		this.hideInactiveBtn = document.getElementById('wpf-preset-hide-inactive');
 		this.resetHiddenBtn = document.getElementById('wpf-preset-reset-hidden');
@@ -54,6 +61,11 @@ class WPPluginFilterAdmin {
 		this.addGroupBtn = document.getElementById('wpf-add-group-btn');
 		this.groupsContainer = document.getElementById('wpf-groups-container');
 		this.groupTemplate = document.getElementById('wpf-group-template');
+
+		// Export / Import JSON
+		this.exportBtn = document.getElementById('wpf-export-btn');
+		this.importFileInput = document.getElementById('wpf-import-file');
+		this.importBtn = document.getElementById('wpf-import-btn');
 
 		// Activity log filters & clear button
 		this.logFilterPills = Array.from(document.querySelectorAll('.wpf-log-pill[data-log-filter]'));
@@ -78,11 +90,14 @@ class WPPluginFilterAdmin {
 	init() {
 		this.bindTabs();
 		this.bindAjaxSave();
+		this.bindFilterMode();
+		this.bindPluginNotesSearch();
 		this.bindPluginFiltering();
 		this.bindPresets();
 		this.bindFolderToggles();
 		this.bindVisibilityMode();
 		this.bindCustomGroups();
+		this.bindExportImport();
 		this.bindActivityLog();
 		this.bindDialog();
 		this.updateHiddenCount();
@@ -165,7 +180,7 @@ class WPPluginFilterAdmin {
 			this.activeViewSubtitle.textContent = targetBtn.dataset.subtitle;
 		}
 		if (this.submitBar) {
-			this.submitBar.hidden = activeKey === 'activity';
+			this.submitBar.hidden = activeKey === 'activity' || activeKey === 'about';
 		}
 
 		if (updateHash && window.history && typeof window.history.replaceState === 'function') {
@@ -332,6 +347,60 @@ class WPPluginFilterAdmin {
 		});
 	}
 
+	getFilterMode() {
+		const checked = this.filterModeRadios.find((r) => r.checked);
+		return checked ? checked.value : 'blacklist';
+	}
+
+	bindFilterMode() {
+		if (this.filterModeRadios.length === 0) {
+			return;
+		}
+
+		const syncModeUI = () => {
+			const mode = this.getFilterMode();
+			this.filterModeRadios.forEach((radio) => {
+				const label = radio.closest('.wpf-mode-option');
+				if (label) {
+					label.classList.toggle('is-active', radio.checked);
+				}
+			});
+			if (this.modeDescEl) {
+				this.modeDescEl.textContent = mode === 'whitelist'
+					? 'Whitelist mode: ONLY checked plugins remain visible on the Plugins list; all unchecked plugins are hidden.'
+					: 'Blacklist mode: Checked plugins are hidden from the Plugins list while staying active and functional.';
+			}
+			this.updateHiddenCount();
+			this.applyFilters();
+		};
+
+		this.filterModeRadios.forEach((radio) => {
+			radio.addEventListener('change', syncModeUI);
+		});
+	}
+
+	bindPluginNotesSearch() {
+		if (!this.notesSearchInput || this.noteRows.length === 0) {
+			return;
+		}
+
+		this.notesSearchInput.addEventListener('input', () => {
+			const query = this.notesSearchInput.value.trim().toLowerCase();
+			let visible = 0;
+			this.noteRows.forEach((row) => {
+				const name = row.dataset.notePlugin || '';
+				const match = query === '' || name.includes(query);
+				row.hidden = !match;
+				if (match) {
+					visible += 1;
+				}
+			});
+			if (this.emptyNotesSearchEl) {
+				this.emptyNotesSearchEl.hidden = visible > 0;
+			}
+		});
+	}
+
 	bindPluginFiltering() {
 		if (this.searchInput) {
 			this.searchInput.addEventListener('input', () => this.applyFilters());
@@ -394,7 +463,8 @@ class WPPluginFilterAdmin {
 			} else if (this.activeFilter === 'inactive') {
 				matchesFilter = status === 'inactive';
 			} else if (this.activeFilter === 'hidden') {
-				matchesFilter = isChecked;
+				const mode = this.getFilterMode();
+				matchesFilter = mode === 'whitelist' ? !isChecked : isChecked;
 			}
 
 			const visible = matchesQuery && matchesFilter;
@@ -412,8 +482,10 @@ class WPPluginFilterAdmin {
 	}
 
 	updateHiddenCount() {
-		const count = this.pluginCheckboxes.filter((cb) => cb.checked).length;
+		const checkedCount = this.pluginCheckboxes.filter((cb) => cb.checked).length;
 		const total = this.pluginCheckboxes.length;
+		const isWhitelist = this.getFilterMode() === 'whitelist';
+		const count = isWhitelist ? Math.max(0, total - checkedCount) : checkedCount;
 		const visibleCount = Math.max(0, total - count);
 
 		if (this.hiddenCountEl) {
@@ -500,8 +572,9 @@ class WPPluginFilterAdmin {
 					message: this.l10n.confirmResetMessage || 'This will unhide all plugins and save your settings immediately.',
 					confirmLabel: this.l10n.confirmResetAction || 'Unhide All',
 					onConfirm: () => {
+						const isWhitelist = this.getFilterMode() === 'whitelist';
 						this.pluginCheckboxes.forEach((cb) => {
-							cb.checked = false;
+							cb.checked = isWhitelist;
 						});
 						this.updateHiddenCount();
 						this.updateSelectAllState();
@@ -636,6 +709,144 @@ class WPPluginFilterAdmin {
 				handleAddGroup();
 			}
 		});
+	}
+
+	bindExportImport() {
+		if (this.exportBtn && this.l10n.ajaxUrl && this.l10n.exportImportNonce) {
+			this.exportBtn.addEventListener('click', () => this.exportSettingsAjax());
+		}
+
+		if (this.importFileInput && this.importBtn) {
+			this.importFileInput.addEventListener('change', () => {
+				this.importBtn.disabled = !(this.importFileInput.files && this.importFileInput.files.length > 0);
+			});
+
+			this.importBtn.addEventListener('click', () => {
+				const file = this.importFileInput.files && this.importFileInput.files[0];
+				if (!file) {
+					this.showToast(this.l10n.importSelectFile || 'Please select a JSON file first.', 'warning');
+					return;
+				}
+
+				const reader = new FileReader();
+				reader.onload = () => {
+					const rawText = String(reader.result || '');
+					try {
+						const parsed = JSON.parse(rawText);
+						if (!parsed || typeof parsed !== 'object' || !parsed.settings) {
+							this.showToast(this.l10n.importInvalidJson || 'Invalid WP Plugin Filter JSON file.', 'warning');
+							return;
+						}
+					} catch (err) {
+						this.showToast(this.l10n.importInvalidJson || 'Invalid JSON file.', 'warning');
+						return;
+					}
+
+					this.openConfirmDialog({
+						title: this.l10n.confirmImportTitle || 'Import Plugin Filter Settings?',
+						message: this.l10n.confirmImportMessage || 'This will overwrite your current settings.',
+						confirmLabel: this.l10n.confirmImportAction || 'Import Settings',
+						onConfirm: () => this.importSettingsAjax(rawText),
+					});
+				};
+				reader.readAsText(file);
+			});
+		}
+	}
+
+	async exportSettingsAjax() {
+		if (!this.exportBtn) {
+			return;
+		}
+		this.exportBtn.disabled = true;
+
+		const formData = new FormData();
+		formData.set('action', 'wpf_export_settings');
+		formData.set('wpf_ei_nonce', this.l10n.exportImportNonce);
+		if (this.l10n.isNetwork) {
+			formData.set('wpf_is_network', '1');
+		}
+
+		const controller = new AbortController();
+		const timeoutId = window.setTimeout(() => controller.abort(), 15000);
+
+		try {
+			const response = await window.fetch(this.l10n.ajaxUrl, {
+				method: 'POST',
+				body: formData,
+				credentials: 'same-origin',
+				signal: controller.signal,
+			});
+			const result = await response.json();
+			if (!response.ok || !result || !result.success || !result.data) {
+				this.showToast(this.l10n.exportError || 'Could not export settings.', 'warning');
+				return;
+			}
+
+			const blob = new Blob([JSON.stringify(result.data.payload, null, 2)], { type: 'application/json' });
+			const url = window.URL.createObjectURL(blob);
+			const link = document.createElement('a');
+			link.href = url;
+			link.download = result.data.filename || 'wp-plugin-filter-settings.json';
+			document.body.appendChild(link);
+			link.click();
+			link.remove();
+			window.URL.revokeObjectURL(url);
+
+			this.showToast(this.l10n.exportSuccess || 'Settings exported as JSON.', 'success');
+		} catch (error) {
+			this.showToast(this.l10n.exportError || 'Could not export settings.', 'warning');
+		} finally {
+			window.clearTimeout(timeoutId);
+			this.exportBtn.disabled = false;
+		}
+	}
+
+	async importSettingsAjax(rawJson) {
+		if (!this.importBtn) {
+			return;
+		}
+		this.importBtn.disabled = true;
+
+		const formData = new FormData();
+		formData.set('action', 'wpf_import_settings');
+		formData.set('wpf_ei_nonce', this.l10n.exportImportNonce);
+		formData.set('wpf_import_json', rawJson);
+		if (this.l10n.isNetwork) {
+			formData.set('wpf_is_network', '1');
+		}
+
+		const controller = new AbortController();
+		const timeoutId = window.setTimeout(() => controller.abort(), 15000);
+
+		try {
+			const response = await window.fetch(this.l10n.ajaxUrl, {
+				method: 'POST',
+				body: formData,
+				credentials: 'same-origin',
+				signal: controller.signal,
+			});
+			const result = await response.json();
+			if (!response.ok || !result || !result.success) {
+				const errMsg = (result && result.data && result.data.message)
+					? result.data.message
+					: (this.l10n.importInvalidJson || 'Could not import settings.');
+				this.showToast(errMsg, 'warning');
+				this.importBtn.disabled = false;
+				return;
+			}
+
+			this.showToast((result.data && result.data.message) || 'Settings imported.', 'success');
+			window.setTimeout(() => {
+				const targetUrl = (result.data && result.data.redirect_url) ? result.data.redirect_url : window.location.pathname + window.location.search;
+				window.location.href = targetUrl + '#tab-plugins';
+			}, 900);
+		} catch (error) {
+			this.showToast(this.l10n.saveError || 'Could not import settings.', 'warning');
+			this.importBtn.disabled = false;
+		} finally {
+			window.clearTimeout(timeoutId);
+		}
 	}
 
 	bindActivityLog() {
