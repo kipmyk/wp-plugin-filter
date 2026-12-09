@@ -1,0 +1,14 @@
+/.git
+/.github
+/.gitignore
+/.distignore
+/.wordpress-org
+/wp-plugin-filter
+/vendor
+/composer.json
+/composer.lock
+/phpcs.xml
+/README.md
+/Screenshot1.png
+/Screenshot2.png
+.DS_Store
