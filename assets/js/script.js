@@ -37,6 +37,13 @@ class WPPluginFilterAdmin {
 		this.filterPillHidden = document.getElementById('wpf-filter-pill-hidden');
 		this.activeFilter = 'all';
 
+		// Filter mode & Plugin notes
+		this.filterModeRadios = Array.from(document.querySelectorAll('input[name="wpf_filter_mode"]'));
+		this.modeDescEl = document.getElementById('wpf-mode-desc');
+		this.notesSearchInput = document.getElementById('wpf-notes-search');
+		this.noteRows = Array.from(document.querySelectorAll('.wpf-note-row[data-note-plugin]'));
+		this.emptyNotesSearchEl = document.getElementById('wpf-empty-notes-search');
+
 		// Presets
 		this.hideInactiveBtn = document.getElementById('wpf-preset-hide-inactive');
 		this.resetHiddenBtn = document.getElementById('wpf-preset-reset-hidden');
@@ -78,6 +85,8 @@ class WPPluginFilterAdmin {
 	init() {
 		this.bindTabs();
 		this.bindAjaxSave();
+		this.bindFilterMode();
+		this.bindPluginNotesSearch();
 		this.bindPluginFiltering();
 		this.bindPresets();
 		this.bindFolderToggles();
@@ -332,6 +341,60 @@ class WPPluginFilterAdmin {
 		});
 	}
 
+	getFilterMode() {
+		const checked = this.filterModeRadios.find((r) => r.checked);
+		return checked ? checked.value : 'blacklist';
+	}
+
+	bindFilterMode() {
+		if (this.filterModeRadios.length === 0) {
+			return;
+		}
+
+		const syncModeUI = () => {
+			const mode = this.getFilterMode();
+			this.filterModeRadios.forEach((radio) => {
+				const label = radio.closest('.wpf-mode-option');
+				if (label) {
+					label.classList.toggle('is-active', radio.checked);
+				}
+			});
+			if (this.modeDescEl) {
+				this.modeDescEl.textContent = mode === 'whitelist'
+					? 'Whitelist mode: ONLY checked plugins remain visible on the Plugins list; all unchecked plugins are hidden.'
+					: 'Blacklist mode: Checked plugins are hidden from the Plugins list while staying active and functional.';
+			}
+			this.updateHiddenCount();
+			this.applyFilters();
+		};
+
+		this.filterModeRadios.forEach((radio) => {
+			radio.addEventListener('change', syncModeUI);
+		});
+	}
+
+	bindPluginNotesSearch() {
+		if (!this.notesSearchInput || this.noteRows.length === 0) {
+			return;
+		}
+
+		this.notesSearchInput.addEventListener('input', () => {
+			const query = this.notesSearchInput.value.trim().toLowerCase();
+			let visible = 0;
+			this.noteRows.forEach((row) => {
+				const name = row.dataset.notePlugin || '';
+				const match = query === '' || name.includes(query);
+				row.hidden = !match;
+				if (match) {
+					visible += 1;
+				}
+			});
+			if (this.emptyNotesSearchEl) {
+				this.emptyNotesSearchEl.hidden = visible > 0;
+			}
+		});
+	}
+
 	bindPluginFiltering() {
 		if (this.searchInput) {
 			this.searchInput.addEventListener('input', () => this.applyFilters());
@@ -394,7 +457,8 @@ class WPPluginFilterAdmin {
 			} else if (this.activeFilter === 'inactive') {
 				matchesFilter = status === 'inactive';
 			} else if (this.activeFilter === 'hidden') {
-				matchesFilter = isChecked;
+				const mode = this.getFilterMode();
+				matchesFilter = mode === 'whitelist' ? !isChecked : isChecked;
 			}
 
 			const visible = matchesQuery && matchesFilter;
@@ -412,8 +476,10 @@ class WPPluginFilterAdmin {
 	}
 
 	updateHiddenCount() {
-		const count = this.pluginCheckboxes.filter((cb) => cb.checked).length;
+		const checkedCount = this.pluginCheckboxes.filter((cb) => cb.checked).length;
 		const total = this.pluginCheckboxes.length;
+		const isWhitelist = this.getFilterMode() === 'whitelist';
+		const count = isWhitelist ? Math.max(0, total - checkedCount) : checkedCount;
 		const visibleCount = Math.max(0, total - count);
 
 		if (this.hiddenCountEl) {
@@ -500,8 +566,9 @@ class WPPluginFilterAdmin {
 					message: this.l10n.confirmResetMessage || 'This will unhide all plugins and save your settings immediately.',
 					confirmLabel: this.l10n.confirmResetAction || 'Unhide All',
 					onConfirm: () => {
+						const isWhitelist = this.getFilterMode() === 'whitelist';
 						this.pluginCheckboxes.forEach((cb) => {
-							cb.checked = false;
+							cb.checked = isWhitelist;
 						});
 						this.updateHiddenCount();
 						this.updateSelectAllState();

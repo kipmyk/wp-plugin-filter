@@ -160,7 +160,7 @@ function wppfilter_enqueue_scripts( $hook_suffix ) {
 		wp_enqueue_style( 'wppfilter-plugins-list' );
 		wp_add_inline_style(
 			'wppfilter-plugins-list',
-			'.wpf-hidden-update-badge{display:inline-block;margin-left:4px;padding:0 6px;border-radius:10px;background:#d63638;color:#fff;font-size:11px;line-height:17px;font-weight:600;vertical-align:text-bottom;}'
+			'.wpf-hidden-update-badge{display:inline-block;margin-left:4px;padding:0 6px;border-radius:10px;background:#d63638;color:#fff;font-size:11px;line-height:17px;font-weight:600;vertical-align:text-bottom;}.wpf-inline-plugin-note{display:inline-block;margin-top:4px;padding:2px 8px;border:1px solid #e2e8f0;border-left:3px solid #2563eb;border-radius:4px;background:#f8fafc;color:#334155;font-size:12px;}'
 		);
 	}
 }

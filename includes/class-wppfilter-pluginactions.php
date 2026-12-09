@@ -30,6 +30,7 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 			add_action( 'network_admin_notices', array( $this, 'display_admin_notices' ) );
 			add_filter( 'plugin_action_links', array( $this, 'filter_plugin_action_links' ), 20, 4 );
 			add_filter( 'network_admin_plugin_action_links', array( $this, 'filter_plugin_action_links' ), 20, 4 );
+			add_filter( 'plugin_row_meta', array( $this, 'render_plugin_note_meta' ), 20, 2 );
 			add_filter( 'bulk_actions-plugins', array( $this, 'register_bulk_actions' ) );
 			add_filter( 'bulk_actions-plugins-network', array( $this, 'register_bulk_actions' ) );
 			add_filter( 'handle_bulk_actions-plugins', array( $this, 'handle_bulk_actions' ), 10, 3 );
@@ -335,24 +336,29 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 				require_once ABSPATH . 'wp-admin/includes/plugin.php';
 			}
 
-			$installed = array_keys( get_plugins() );
+			$installed    = array_keys( get_plugins() );
+			$is_whitelist = ( 'whitelist' === WPPFilter_AdminSettings::get_filter_mode() );
 			if ( in_array( $plugin_file, $installed, true ) ) {
-				$hidden_plugins = WPPFilter_AdminSettings::get_option( 'wpf_plugins_to_hide', array() );
-				if ( ! is_array( $hidden_plugins ) ) {
-					$hidden_plugins = array();
+				$stored = WPPFilter_AdminSettings::get_option( 'wpf_plugins_to_hide', array() );
+				if ( ! is_array( $stored ) ) {
+					$stored = array();
 				}
 
-				if ( ! in_array( $plugin_file, $hidden_plugins, true ) ) {
-					$hidden_plugins[] = $plugin_file;
-					WPPFilter_AdminSettings::update_option( 'wpf_plugins_to_hide', array_values( $hidden_plugins ) );
+				if ( $is_whitelist ) {
+					// In whitelist mode, hiding means removing from the allowed list.
+					if ( in_array( $plugin_file, $stored, true ) ) {
+						$stored = array_values( array_diff( $stored, array( $plugin_file ) ) );
+						WPPFilter_AdminSettings::update_option( 'wpf_plugins_to_hide', $stored );
+						WPPFilter_ActivityLog::record( 'hidden', $plugin_file, '', WPPFilter_AdminSettings::is_network_mode() );
+					}
+				} elseif ( ! in_array( $plugin_file, $stored, true ) ) {
+					$stored[] = $plugin_file;
+					WPPFilter_AdminSettings::update_option( 'wpf_plugins_to_hide', array_values( $stored ) );
 					WPPFilter_ActivityLog::record( 'hidden', $plugin_file, '', WPPFilter_AdminSettings::is_network_mode() );
 				}
 			}
 
-			$valid_hidden = array_intersect(
-				(array) WPPFilter_AdminSettings::get_option( 'wpf_plugins_to_hide', array() ),
-				$installed
-			);
+			$valid_hidden = WPPFilter_AdminSettings::get_hidden_plugins();
 
 			if ( ! empty( $installed ) && count( $valid_hidden ) >= count( $installed ) ) {
 				$settings_redirect = add_query_arg(
@@ -384,14 +390,22 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 				wp_die( esc_html__( 'You do not have sufficient permissions to perform this action.', 'wp-plugin-filter' ), 403 );
 			}
 
-			$hidden_plugins = WPPFilter_AdminSettings::get_option( 'wpf_plugins_to_hide', array() );
-			if ( ! is_array( $hidden_plugins ) ) {
-				$hidden_plugins = array();
+			$is_whitelist = ( 'whitelist' === WPPFilter_AdminSettings::get_filter_mode() );
+			$stored       = WPPFilter_AdminSettings::get_option( 'wpf_plugins_to_hide', array() );
+			if ( ! is_array( $stored ) ) {
+				$stored = array();
 			}
 
-			if ( in_array( $plugin_file, $hidden_plugins, true ) ) {
-				$hidden_plugins = array_values( array_diff( $hidden_plugins, array( $plugin_file ) ) );
-				WPPFilter_AdminSettings::update_option( 'wpf_plugins_to_hide', $hidden_plugins );
+			if ( $is_whitelist ) {
+				// In whitelist mode, unhiding means adding to the allowed list.
+				if ( ! in_array( $plugin_file, $stored, true ) ) {
+					$stored[] = $plugin_file;
+					WPPFilter_AdminSettings::update_option( 'wpf_plugins_to_hide', array_values( $stored ) );
+					WPPFilter_ActivityLog::record( 'unhidden', $plugin_file, '', WPPFilter_AdminSettings::is_network_mode() );
+				}
+			} elseif ( in_array( $plugin_file, $stored, true ) ) {
+				$stored = array_values( array_diff( $stored, array( $plugin_file ) ) );
+				WPPFilter_AdminSettings::update_option( 'wpf_plugins_to_hide', $stored );
 				WPPFilter_ActivityLog::record( 'unhidden', $plugin_file, '', WPPFilter_AdminSettings::is_network_mode() );
 			}
 
@@ -626,6 +640,30 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 		}
 
 		/**
+		 * Display a saved private admin note inline in the plugin row meta on plugins.php.
+		 *
+		 * @param array  $plugin_meta Existing row meta items.
+		 * @param string $plugin_file Plugin basename.
+		 * @return array
+		 */
+		public function render_plugin_note_meta( $plugin_meta, $plugin_file ) {
+			if ( WPPFilter_AdminSettings::is_bypass_active() ) {
+				return $plugin_meta;
+			}
+
+			$notes = WPPFilter_AdminSettings::get_plugin_notes();
+			if ( isset( $notes[ $plugin_file ] ) && '' !== $notes[ $plugin_file ] ) {
+				$plugin_meta[] = sprintf(
+					'<span class="wpf-inline-plugin-note"><strong>%s</strong> %s</span>',
+					esc_html__( 'Note:', 'wp-plugin-filter' ),
+					esc_html( $notes[ $plugin_file ] )
+				);
+			}
+
+			return $plugin_meta;
+		}
+
+		/**
 		 * Add Hide/Unhide row links and strip Deactivate/Delete/Edit links for locked plugins.
 		 *
 		 * @param array  $actions     Existing row actions.
@@ -745,21 +783,27 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 			$valid_selection = array_values( array_intersect( (array) $plugin_ids, $installed ) );
 			$plugins_url     = WPPFilter_AdminSettings::get_plugins_page_url();
 
-			$hidden_plugins = WPPFilter_AdminSettings::get_option( 'wpf_plugins_to_hide', array() );
-			if ( ! is_array( $hidden_plugins ) ) {
-				$hidden_plugins = array();
+			$stored       = WPPFilter_AdminSettings::get_option( 'wpf_plugins_to_hide', array() );
+			$is_whitelist = ( 'whitelist' === WPPFilter_AdminSettings::get_filter_mode() );
+			if ( ! is_array( $stored ) ) {
+				$stored = array();
 			}
 
 			if ( 'hide-selected' === $doaction ) {
-				$newly_hidden   = array_diff( $valid_selection, $hidden_plugins );
-				$hidden_plugins = array_values( array_unique( array_merge( $hidden_plugins, $valid_selection ) ) );
-				WPPFilter_AdminSettings::update_option( 'wpf_plugins_to_hide', $hidden_plugins );
+				if ( $is_whitelist ) {
+					$newly_hidden = array_intersect( $valid_selection, $stored );
+					$stored       = array_values( array_diff( $stored, $valid_selection ) );
+				} else {
+					$newly_hidden = array_diff( $valid_selection, $stored );
+					$stored       = array_values( array_unique( array_merge( $stored, $valid_selection ) ) );
+				}
+				WPPFilter_AdminSettings::update_option( 'wpf_plugins_to_hide', $stored );
 
 				foreach ( $newly_hidden as $plugin_file ) {
 					WPPFilter_ActivityLog::record( 'hidden', $plugin_file, '', WPPFilter_AdminSettings::is_network_mode() );
 				}
 
-				$valid_hidden = array_intersect( $hidden_plugins, $installed );
+				$valid_hidden = WPPFilter_AdminSettings::get_hidden_plugins();
 				if ( ! empty( $installed ) && count( $valid_hidden ) >= count( $installed ) ) {
 					return add_query_arg(
 						'wpf_all_hidden',
@@ -776,9 +820,14 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 			}
 
 			if ( 'unhide-selected' === $doaction ) {
-				$newly_unhidden = array_intersect( $valid_selection, $hidden_plugins );
-				$hidden_plugins = array_values( array_diff( $hidden_plugins, $valid_selection ) );
-				WPPFilter_AdminSettings::update_option( 'wpf_plugins_to_hide', $hidden_plugins );
+				if ( $is_whitelist ) {
+					$newly_unhidden = array_diff( $valid_selection, $stored );
+					$stored         = array_values( array_unique( array_merge( $stored, $valid_selection ) ) );
+				} else {
+					$newly_unhidden = array_intersect( $valid_selection, $stored );
+					$stored         = array_values( array_diff( $stored, $valid_selection ) );
+				}
+				WPPFilter_AdminSettings::update_option( 'wpf_plugins_to_hide', $stored );
 
 				foreach ( $newly_unhidden as $plugin_file ) {
 					WPPFilter_ActivityLog::record( 'unhidden', $plugin_file, '', WPPFilter_AdminSettings::is_network_mode() );

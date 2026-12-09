@@ -908,6 +908,70 @@
 	display: none;
 }
 
+/* Filter Mode Switch (Blacklist / Whitelist) */
+.wpf-settings-wrap .wpf-mode-switch {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.wpf-settings-wrap .wpf-mode-option {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 44px;
+	padding: 0 12px;
+	border: 1px solid var(--wpf-border-light);
+	border-radius: 8px;
+	background: var(--wpf-bg-app);
+	color: var(--wpf-text-secondary);
+	font-size: 12.5px;
+	font-weight: 500;
+	cursor: pointer;
+	transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.wpf-settings-wrap .wpf-mode-option input[type="radio"] {
+	margin: 0;
+}
+
+.wpf-settings-wrap .wpf-mode-option.is-active {
+	background: var(--wpf-bg-active-nav);
+	border-color: var(--wpf-accent-blue-border);
+	color: #1d4ed8;
+	font-weight: 600;
+}
+
+/* Plugin Notes Tab */
+.wpf-settings-wrap .wpf-notes-list {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	max-height: 460px;
+	overflow-y: auto;
+	padding: 4px;
+}
+
+.wpf-settings-wrap .wpf-note-row {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 12px;
+	border: 1px solid var(--wpf-border-light);
+	border-radius: 8px;
+	background: var(--wpf-bg-app);
+}
+
+.wpf-settings-wrap .wpf-note-row[hidden] {
+	display: none;
+}
+
+.wpf-settings-wrap .wpf-note-label {
+	display: flex;
+	align-items: baseline;
+	gap: 6px;
+}
+
 /* About & Support Tab */
 .wpf-settings-wrap .wpf-about-meta-grid {
 	display: grid;

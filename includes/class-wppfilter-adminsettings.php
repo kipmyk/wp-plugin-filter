@@ -405,6 +405,26 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 		}
 
 		/**
+		 * Get the active filter mode ('blacklist' or 'whitelist').
+		 *
+		 * @return string
+		 */
+		public static function get_filter_mode() {
+			$mode = (string) self::get_option( 'wpf_filter_mode', 'blacklist' );
+			return in_array( $mode, array( 'blacklist', 'whitelist' ), true ) ? $mode : 'blacklist';
+		}
+
+		/**
+		 * Get stored private plugin notes (non-autoloaded option).
+		 *
+		 * @return array<string, string>
+		 */
+		public static function get_plugin_notes() {
+			$notes = self::get_option( 'wpf_plugin_notes', array() );
+			return is_array( $notes ) ? $notes : array();
+		}
+
+		/**
 		 * Get the list of valid, currently installed hidden plugins for a user.
 		 *
 		 * @param int $user_id Optional user ID. Defaults to current user.
@@ -423,7 +443,15 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 			}
 
 			$installed = array_keys( get_plugins() );
-			$valid     = array_values( array_intersect( $stored, $installed ) );
+			$selected  = array_values( array_intersect( $stored, $installed ) );
+
+			if ( 'whitelist' === self::get_filter_mode() ) {
+				// Whitelist mode: only selected plugins stay visible; all others are hidden.
+				$valid = array_values( array_diff( $installed, $selected ) );
+			} else {
+				// Blacklist mode (default): selected plugins are hidden.
+				$valid = $selected;
+			}
 
 			// In Stealth Mode, also hide WP Plugin Filter itself from restricted users.
 			if ( self::is_stealth_mode_enabled() && self::is_user_restricted( $user_id ) ) {
@@ -576,6 +604,26 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 
 			register_setting(
 				'wpf_custom_plugin_filter_group',
+				'wpf_filter_mode',
+				array(
+					'type'              => 'string',
+					'sanitize_callback' => array( __CLASS__, 'sanitize_filter_mode' ),
+					'default'           => 'blacklist',
+				)
+			);
+
+			register_setting(
+				'wpf_custom_plugin_filter_group',
+				'wpf_plugin_notes',
+				array(
+					'type'              => 'array',
+					'sanitize_callback' => array( __CLASS__, 'sanitize_plugin_notes' ),
+					'default'           => array(),
+				)
+			);
+
+			register_setting(
+				'wpf_custom_plugin_filter_group',
 				'wpf_hide_unused_plugin_status',
 				array(
 					'type'              => 'array',
@@ -710,6 +758,17 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 				: array();
 			update_site_option( 'wpf_plugins_to_hide', self::sanitize_plugins( $raw_plugins ) );
 
+			$raw_filter_mode = isset( $_POST['wpf_filter_mode'] )
+				? sanitize_key( wp_unslash( $_POST['wpf_filter_mode'] ) )
+				: 'blacklist';
+			update_site_option( 'wpf_filter_mode', self::sanitize_filter_mode( $raw_filter_mode ) );
+
+			$raw_notes = isset( $_POST['wpf_plugin_notes'] ) && is_array( $_POST['wpf_plugin_notes'] )
+				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+				? wp_unslash( $_POST['wpf_plugin_notes'] )
+				: array();
+			update_site_option( 'wpf_plugin_notes', self::sanitize_plugin_notes( $raw_notes ) );
+
 			$raw_status = isset( $_POST['wpf_hide_unused_plugin_status'] ) && is_array( $_POST['wpf_hide_unused_plugin_status'] )
 				? array_map( 'sanitize_text_field', wp_unslash( $_POST['wpf_hide_unused_plugin_status'] ) )
 				: array();
@@ -769,17 +828,36 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 			$get_opt = function ( $name, $default_val = false ) use ( $is_network ) {
 				return $is_network ? get_site_option( $name, $default_val ) : get_option( $name, $default_val );
 			};
-			$set_opt = function ( $name, $val ) use ( $is_network ) {
-				return $is_network ? update_site_option( $name, $val ) : update_option( $name, $val );
+			$set_opt = function ( $name, $val, $autoload = null ) use ( $is_network ) {
+				if ( $is_network ) {
+					return update_site_option( $name, $val );
+				}
+				return null === $autoload ? update_option( $name, $val ) : update_option( $name, $val, $autoload );
 			};
 
+			// Filter mode (blacklist vs whitelist).
+			$raw_filter_mode = isset( $_POST['wpf_filter_mode'] )
+				? sanitize_key( wp_unslash( $_POST['wpf_filter_mode'] ) )
+				: 'blacklist';
+			$new_filter_mode = self::sanitize_filter_mode( $raw_filter_mode );
+			$set_opt( 'wpf_filter_mode', $new_filter_mode, false );
+
+			// Plugin notes (stored non-autoloaded to avoid frontend DB overhead).
+			$raw_notes = isset( $_POST['wpf_plugin_notes'] ) && is_array( $_POST['wpf_plugin_notes'] )
+				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+				? wp_unslash( $_POST['wpf_plugin_notes'] )
+				: array();
+			$new_notes = self::sanitize_plugin_notes( $raw_notes );
+			$set_opt( 'wpf_plugin_notes', $new_notes, false );
+
 			// Hidden plugins + activity log diff.
-			$prev_hidden = (array) $get_opt( 'wpf_plugins_to_hide', array() );
+			$prev_hidden = self::get_hidden_plugins();
 			$raw_plugins = isset( $_POST['wpf_plugins_to_hide'] ) && is_array( $_POST['wpf_plugins_to_hide'] )
 				? array_map( 'sanitize_text_field', wp_unslash( $_POST['wpf_plugins_to_hide'] ) )
 				: array();
-			$new_hidden  = self::sanitize_plugins( $raw_plugins );
-			$set_opt( 'wpf_plugins_to_hide', $new_hidden );
+			$new_select  = self::sanitize_plugins( $raw_plugins );
+			$set_opt( 'wpf_plugins_to_hide', $new_select );
+			$new_hidden  = self::get_hidden_plugins();
 
 			foreach ( array_diff( $new_hidden, $prev_hidden ) as $plugin_file ) {
 				WPPFilter_ActivityLog::record( 'hidden', $plugin_file, '', $is_network );
@@ -883,7 +961,9 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 			$response = array(
 				'message'           => __( 'Settings saved', 'wp-plugin-filter' ),
 				'notice'            => $anti_lockout_notice,
+				'filter_mode'       => $new_filter_mode,
 				'hidden_count'      => count( $new_hidden ),
+				'notes_count'       => count( $new_notes ),
 				'groups_count'      => count( $new_groups ),
 				'hardening_label'   => ! empty( $hardening_arr ) ? implode( ' · ', $hardening_arr ) : __( 'Standard', 'wp-plugin-filter' ),
 				'is_hardened'       => ! empty( $hardening_arr ),
@@ -893,6 +973,58 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 			);
 
 			wp_send_json_success( $response );
+		}
+
+		/**
+		 * Sanitize the filter mode setting ('blacklist' or 'whitelist').
+		 *
+		 * @param mixed $mode Submitted filter mode.
+		 * @return string
+		 */
+		public static function sanitize_filter_mode( $mode ) {
+			$mode = sanitize_key( (string) $mode );
+			return in_array( $mode, array( 'blacklist', 'whitelist' ), true ) ? $mode : 'blacklist';
+		}
+
+		/**
+		 * Sanitize private per-plugin notes (allow-listed to installed plugins, capped at 240 chars).
+		 *
+		 * @param mixed $notes Submitted associative array of plugin basename => note text.
+		 * @return array<string, string>
+		 */
+		public static function sanitize_plugin_notes( $notes ) {
+			if ( ! is_array( $notes ) ) {
+				return array();
+			}
+
+			if ( ! function_exists( 'get_plugins' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/plugin.php';
+			}
+
+			$installed = array_keys( get_plugins() );
+			$sanitized = array();
+
+			foreach ( $notes as $plugin_file => $note_text ) {
+				$plugin_file = sanitize_text_field( (string) $plugin_file );
+				if ( ! in_array( $plugin_file, $installed, true ) ) {
+					continue;
+				}
+
+				$clean_note = trim( sanitize_text_field( (string) $note_text ) );
+				if ( '' === $clean_note ) {
+					continue;
+				}
+
+				if ( function_exists( 'mb_substr' ) ) {
+					$clean_note = mb_substr( $clean_note, 0, 240 );
+				} else {
+					$clean_note = substr( $clean_note, 0, 240 );
+				}
+
+				$sanitized[ $plugin_file ] = $clean_note;
+			}
+
+			return $sanitized;
 		}
 
 		/**
