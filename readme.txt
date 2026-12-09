@@ -24,8 +24,9 @@ Hidden plugins remain fully active and functional—they are simply tucked away 
 * **Opt-In Stealth Mode:** Optionally hide WP Plugin Filter itself, its admin menu, and the Hidden tab from restricted users (with an automatic anti-lockout guard).
 * **Opt-In Plugin Locking:** Prevent restricted users from deactivating, deleting, or editing protected plugins—including bulk actions and direct URL requests.
 * **Opt-In Update Badge Filtering:** Visually hide update nags for hidden plugins from restricted users without disabling real WordPress update checks, while showing an update count indicator on the Hidden tab for authorized admins.
-* **Modern Responsive Settings UI:** Instant live search, Active/Inactive/Hidden filter pills, quick presets, and optional submenu placement under **Plugins → Plugin Filter**.
-* **Multisite Network Admin & WP-CLI Support:** Full Network Admin support plus `wp plugin-filter list`, `hide`, `unhide`, and `reset` commands.
+* **Plugin Activity & Revision Log:** Lightweight, non-autoloaded audit trail of the last 100 plugin installs, updates, activations, deactivations, deletions, and hide/unhide actions with user attribution (also available via `wp plugin-filter log`).
+* **Tabbed Command Center UI:** Clean sidebar navigation (Hidden Plugins, Custom Tabs, Display & Menu, Access & Security, Activity Log) with assets loaded exclusively on the plugin settings page.
+* **Multisite Network Admin & WP-CLI Support:** Full Network Admin support plus `wp plugin-filter list`, `hide`, `unhide`, `reset`, and `log` commands.
 * **Developer Friendly:** Clean extension hooks (`wppfilter_hidden_plugins`, `wppfilter_user_has_access`, `wppfilter_user_is_restricted`, `wppfilter_protected_plugins`) and clean uninstall.
 
 == Installation ==
@@ -80,7 +81,9 @@ Administrators (`manage_options`) have access by default. You can delegate plugi
 * New Feature: Opt-in Hide Update Badges for restricted users, plus an update count indicator on the Hidden tab for authorized admins.
 * New Feature: Custom Plugin Tabs / Groups on the Plugins screen.
 * New Feature: Full Multisite Network Admin support and WP-CLI commands (`wp plugin-filter list|hide|unhide|reset`).
-* New Feature: Settings page live search, Active/Inactive/Hidden filter pills, version/status badges, quick presets, accessible in-app confirmation modals, and optional submenu placement under Plugins.
+* New Feature: Plugin Activity & Revision Log tracking who installed, updated, activated, deactivated, deleted, hid, or unhid plugins (non-autoloaded ring buffer + `wp plugin-filter log` WP-CLI command).
+* New Feature: Tabbed Command Center sidebar layout (Hidden Plugins, Custom Tabs, Display & Menu, Access & Security, Activity Log) with assets scoped strictly to the plugin settings page.
+* Security: Filtered Access & Role Control and visibility role selectors to only show roles with real plugin management capabilities (`activate_plugins`, `install_plugins`, `edit_plugins`, `update_plugins`, or `delete_plugins`).
 * New Feature: Developer filter hooks (`wppfilter_hidden_plugins`, `wppfilter_user_has_access`, `wppfilter_user_is_restricted`, `wppfilter_protected_plugins`) and clean `uninstall.php`.
 * Bug Fix: Intersect hidden plugins with installed plugins so deleted plugins never skew Visible/Hidden tab counts.
 * Bug Fix: Fixed `option_page_capability` and row/bulk action authorization so delegated roles in Access & Role Control can save settings and hide/unhide plugins without permission errors.

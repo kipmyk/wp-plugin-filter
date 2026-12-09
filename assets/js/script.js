@@ -7,6 +7,13 @@ class WPPluginFilterAdmin {
 	constructor() {
 		this.l10n = window.wppfilterL10n || {};
 
+		// Sidebar Tabs & Dynamic Topbar Header
+		this.tabButtons = Array.from(document.querySelectorAll('.wpf-nav-tab[data-tab]'));
+		this.tabPanels = Array.from(document.querySelectorAll('.wpf-tab-panel[data-tab-panel]'));
+		this.activeViewTitle = document.getElementById('wpf-active-view-title');
+		this.activeViewSubtitle = document.getElementById('wpf-active-view-subtitle');
+		this.submitBar = document.getElementById('wpf-submit-bar');
+
 		// Plugin list & filters
 		this.searchInput = document.getElementById('wpf-plugin-search');
 		this.filterPills = Array.from(document.querySelectorAll('.wpf-pill'));
@@ -38,6 +45,13 @@ class WPPluginFilterAdmin {
 		this.groupsContainer = document.getElementById('wpf-groups-container');
 		this.groupTemplate = document.getElementById('wpf-group-template');
 
+		// Activity log filters & clear button
+		this.logFilterPills = Array.from(document.querySelectorAll('.wpf-log-pill[data-log-filter]'));
+		this.logRows = Array.from(document.querySelectorAll('#wpf-activity-table tbody tr[data-log-action]'));
+		this.emptyLogFilterEl = document.getElementById('wpf-empty-log-filter');
+		this.clearLogBtn = document.getElementById('wpf-clear-log-btn');
+		this.clearLogForm = document.getElementById('wpf-clear-log-form');
+
 		// Inline toast & confirmation modal
 		this.toastEl = document.getElementById('wpf-status-toast');
 		this.toastTimer = null;
@@ -52,14 +66,86 @@ class WPPluginFilterAdmin {
 	}
 
 	init() {
+		this.bindTabs();
 		this.bindPluginFiltering();
 		this.bindPresets();
 		this.bindFolderToggles();
 		this.bindVisibilityMode();
 		this.bindCustomGroups();
+		this.bindActivityLog();
 		this.bindDialog();
 		this.updateHiddenCount();
 		this.updateSelectAllState();
+	}
+
+	bindTabs() {
+		if (this.tabButtons.length === 0) {
+			return;
+		}
+
+		this.tabButtons.forEach((btn, idx) => {
+			btn.addEventListener('click', () => {
+				this.activateTab(btn.dataset.tab, true);
+			});
+
+			btn.addEventListener('keydown', (event) => {
+				if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
+					event.preventDefault();
+					const next = this.tabButtons[(idx + 1) % this.tabButtons.length];
+					next.focus();
+					this.activateTab(next.dataset.tab, true);
+				} else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
+					event.preventDefault();
+					const prev = this.tabButtons[(idx - 1 + this.tabButtons.length) % this.tabButtons.length];
+					prev.focus();
+					this.activateTab(prev.dataset.tab, true);
+				}
+			});
+		});
+
+		// Resolve initial tab from query param or URL hash.
+		const params = new URLSearchParams(window.location.search);
+		let initialTab = 'plugins';
+		if (params.get('wpf_log_cleared') === '1') {
+			initialTab = 'activity';
+		} else if (window.location.hash && window.location.hash.startsWith('#tab-')) {
+			initialTab = window.location.hash.replace('#tab-', '');
+		}
+
+		this.activateTab(initialTab, false);
+	}
+
+	activateTab(tabKey, updateHash) {
+		const targetBtn = this.tabButtons.find((btn) => btn.dataset.tab === tabKey) || this.tabButtons[0];
+		if (!targetBtn) {
+			return;
+		}
+
+		const activeKey = targetBtn.dataset.tab;
+
+		this.tabButtons.forEach((btn) => {
+			const isActive = btn.dataset.tab === activeKey;
+			btn.classList.toggle('is-active', isActive);
+			btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+		});
+
+		this.tabPanels.forEach((panel) => {
+			panel.hidden = panel.dataset.tabPanel !== activeKey;
+		});
+
+		if (this.activeViewTitle && targetBtn.dataset.title) {
+			this.activeViewTitle.textContent = targetBtn.dataset.title;
+		}
+		if (this.activeViewSubtitle && targetBtn.dataset.subtitle) {
+			this.activeViewSubtitle.textContent = targetBtn.dataset.subtitle;
+		}
+		if (this.submitBar) {
+			this.submitBar.hidden = activeKey === 'activity';
+		}
+
+		if (updateHash && window.history && typeof window.history.replaceState === 'function') {
+			window.history.replaceState(null, '', `#tab-${activeKey}`);
+		}
 	}
 
 	showToast(message, variant = 'info') {
@@ -115,7 +201,6 @@ class WPPluginFilterAdmin {
 			}
 		});
 
-		// Backdrop click light dismiss.
 		this.dialog.addEventListener('click', (event) => {
 			if (event.target === this.dialog) {
 				this.pendingConfirmCallback = null;
@@ -267,9 +352,9 @@ class WPPluginFilterAdmin {
 		if (this.resetHiddenBtn) {
 			this.resetHiddenBtn.addEventListener('click', () => {
 				this.openConfirmDialog({
-					title: this.l10n.confirmResetTitle || 'Reset Hidden Plugins?',
-					message: this.l10n.confirmResetMessage || 'This will uncheck all hidden plugins.',
-					confirmLabel: this.l10n.confirmResetAction || 'Reset Hidden',
+					title: this.l10n.confirmResetTitle || 'Clear Selected Plugins?',
+					message: this.l10n.confirmResetMessage || 'This will uncheck all selected plugins.',
+					confirmLabel: this.l10n.confirmResetAction || 'Clear Selection',
 					onConfirm: () => {
 						this.pluginCheckboxes.forEach((cb) => {
 							cb.checked = false;
@@ -332,7 +417,6 @@ class WPPluginFilterAdmin {
 			return;
 		}
 
-		// Delegate remove-group button clicks.
 		this.groupsContainer.addEventListener('click', (event) => {
 			const removeBtn = event.target.closest('.wpf-remove-group-btn');
 			if (!removeBtn) {
@@ -409,6 +493,43 @@ class WPPluginFilterAdmin {
 				handleAddGroup();
 			}
 		});
+	}
+
+	bindActivityLog() {
+		if (this.logFilterPills.length > 0) {
+			this.logFilterPills.forEach((pill) => {
+				pill.addEventListener('click', () => {
+					const filter = pill.dataset.logFilter || 'all';
+					this.logFilterPills.forEach((btn) => btn.classList.toggle('is-active', btn === pill));
+
+					let visibleRows = 0;
+					this.logRows.forEach((row) => {
+						const match = filter === 'all' || row.dataset.logAction === filter;
+						row.hidden = !match;
+						if (match) {
+							visibleRows += 1;
+						}
+					});
+
+					if (this.emptyLogFilterEl) {
+						this.emptyLogFilterEl.hidden = visibleRows > 0;
+					}
+				});
+			});
+		}
+
+		if (this.clearLogBtn && this.clearLogForm) {
+			this.clearLogBtn.addEventListener('click', () => {
+				this.openConfirmDialog({
+					title: this.l10n.confirmClearLogTitle || 'Clear Activity Log?',
+					message: this.l10n.confirmClearLogMessage || 'This will permanently delete all recorded plugin events.',
+					confirmLabel: this.l10n.confirmClearLogAction || 'Clear Log',
+					onConfirm: () => {
+						this.clearLogForm.submit();
+					},
+				});
+			});
+		}
 	}
 }
 

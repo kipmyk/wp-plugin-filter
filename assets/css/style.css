@@ -1,18 +1,19 @@
-/* WP Plugin Filter - Command Center Design System (v1.4.0) */
+/* WP Plugin Filter - Command Center Sidebar Layout (v1.4.0) */
 .wpf-settings-wrap {
 	--wpf-bg-app: #f8fafc;
 	--wpf-bg-card: #ffffff;
 	--wpf-bg-subtle: #f1f5f9;
-	--wpf-bg-hover: #f8fafc;
+	--wpf-bg-active-nav: #eff6ff;
 	--wpf-border-light: #e2e8f0;
 	--wpf-border-strong: #cbd5e1;
-	--wpf-border-subtle: rgba(0, 0, 0, 0.06);
+	--wpf-border-subtle: rgba(15, 23, 42, 0.05);
 	--wpf-text-primary: #0f172a;
 	--wpf-text-secondary: #334155;
 	--wpf-text-muted: #475569;
 	--wpf-text-faint: #64748b;
 	--wpf-accent-primary: #0f172a;
 	--wpf-accent-blue: #2563eb;
+	--wpf-accent-blue-border: #bfdbfe;
 	--wpf-accent-green: #047857;
 	--wpf-accent-green-bg: #ecfdf5;
 	--wpf-accent-red: #b91c1c;
@@ -22,7 +23,7 @@
 	--wpf-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 	--wpf-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 
-	max-width: 1040px;
+	max-width: 1240px;
 	font-family: var(--wpf-font-sans);
 	color: var(--wpf-text-primary);
 	box-sizing: border-box;
@@ -34,77 +35,102 @@
 	box-sizing: border-box;
 }
 
-/* Accessible Focus Rings */
 .wpf-settings-wrap :focus-visible {
 	outline: 2px solid var(--wpf-accent-blue);
 	outline-offset: 2px;
 }
 
-/* Header & Wayfinding */
-.wpf-settings-wrap .wpf-header {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: flex-start;
-	justify-content: space-between;
-	gap: 14px;
-	margin: 16px 0 20px;
+.wpf-settings-wrap .wpf-mono {
+	font-family: var(--wpf-font-mono);
+	font-variant-numeric: tabular-nums;
 }
 
-.wpf-settings-wrap .wpf-header-title {
-	min-width: 0;
-}
-
-.wpf-settings-wrap .wpf-header h1 {
+/* Top Command Bar (Newsletter-style Header Card) */
+.wpf-settings-wrap .wpf-topbar {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 8px;
-	margin: 0 0 4px;
+	justify-content: space-between;
+	gap: 16px;
+	margin: 14px 0 18px;
+	padding: 18px 22px;
+	background: var(--wpf-bg-card);
+	border: 1px solid var(--wpf-border-light);
+	border-radius: 12px;
+	box-shadow: 0 1px 2px var(--wpf-border-subtle);
+}
+
+.wpf-settings-wrap .wpf-topbar-title {
+	min-width: 0;
+}
+
+.wpf-settings-wrap .wpf-topbar h1 {
+	margin: 0 0 3px;
 	padding: 0;
-	font-size: 23px;
+	font-size: 22px;
 	font-weight: 700;
 	letter-spacing: -0.02em;
 	line-height: 1.25;
 	color: var(--wpf-text-primary);
 }
 
-.wpf-settings-wrap .wpf-version-badge {
-	display: inline-block;
-	padding: 2px 8px;
-	border: 1px solid var(--wpf-border-light);
-	border-radius: 999px;
-	background: var(--wpf-bg-subtle);
-	color: var(--wpf-text-muted);
-	font-family: var(--wpf-font-mono);
-	font-variant-numeric: tabular-nums;
-	font-size: 11px;
-	font-weight: 600;
-	line-height: 1.5;
-}
-
 .wpf-settings-wrap .wpf-subtitle {
 	margin: 0;
-	color: var(--wpf-text-muted);
+	color: var(--wpf-text-faint);
 	font-size: 13px;
-	line-height: 1.5;
+	line-height: 1.45;
 }
 
-.wpf-settings-wrap .wpf-header-actions {
+.wpf-settings-wrap .wpf-topbar-meta {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 8px;
 }
 
-/* Buttons (Quiet Chrome + Single Dark Slate Primary Action) */
+.wpf-settings-wrap .wpf-meta-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 11px;
+	border: 1px solid var(--wpf-border-light);
+	border-radius: 999px;
+	background: var(--wpf-bg-app);
+	color: var(--wpf-text-secondary);
+	font-size: 12px;
+	line-height: 1.3;
+}
+
+.wpf-settings-wrap .wpf-meta-pill.is-hardened {
+	background: var(--wpf-accent-green-bg);
+	border-color: #a7f3d0;
+	color: var(--wpf-accent-green);
+}
+
+.wpf-settings-wrap .wpf-dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	flex: 0 0 auto;
+}
+
+.wpf-settings-wrap .wpf-dot.is-green {
+	background: var(--wpf-accent-green);
+}
+
+.wpf-settings-wrap .wpf-dot.is-slate {
+	background: var(--wpf-text-faint);
+}
+
+/* Buttons */
 .wpf-settings-wrap .wpf-btn {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	gap: 7px;
 	min-height: 44px;
-	padding: 0 15px;
-	border-radius: 6px;
+	padding: 0 14px;
+	border-radius: 8px;
 	font-family: var(--wpf-font-sans);
 	font-size: 13px;
 	font-weight: 600;
@@ -132,10 +158,15 @@
 	color: var(--wpf-text-primary);
 }
 
-.wpf-settings-wrap .wpf-btn-secondary:hover {
+.wpf-settings-wrap .wpf-btn-secondary:hover:not(:disabled) {
 	background: var(--wpf-bg-subtle);
 	border-color: #94a3b8;
 	color: var(--wpf-text-primary);
+}
+
+.wpf-settings-wrap .wpf-btn:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
 }
 
 .wpf-settings-wrap .wpf-touch-btn {
@@ -144,74 +175,135 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	border-radius: 6px;
+	border-radius: 8px;
 	line-height: 1.2;
 }
 
-/* Enterprise KPI Stat Strip */
-.wpf-settings-wrap .wpf-kpi-grid {
+/* Two-Column App Shell (Left Sidebar + Right Main Panel) */
+.wpf-settings-wrap .wpf-app-shell {
 	display: grid;
-	grid-template-columns: repeat(4, minmax(0, 1fr));
-	gap: 12px;
-	margin-bottom: 20px;
+	grid-template-columns: 236px minmax(0, 1fr);
+	gap: 18px;
+	align-items: start;
 }
 
-.wpf-settings-wrap .wpf-kpi-card {
-	display: flex;
-	flex-direction: column;
-	min-width: 0;
+/* Left Sidebar Card */
+.wpf-settings-wrap .wpf-sidebar {
 	background: var(--wpf-bg-card);
 	border: 1px solid var(--wpf-border-light);
-	border-radius: 8px;
-	padding: 14px 16px;
+	border-radius: 12px;
+	padding: 14px 12px;
 	box-shadow: 0 1px 2px var(--wpf-border-subtle);
+	position: sticky;
+	top: 46px;
 }
 
-.wpf-settings-wrap .wpf-kpi-label {
-	font-size: 11px;
+.wpf-settings-wrap .wpf-nav-tabs {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.wpf-settings-wrap .wpf-nav-group-label {
+	margin: 12px 10px 6px;
+	font-size: 10px;
 	font-weight: 700;
 	text-transform: uppercase;
-	letter-spacing: 0.05em;
-	color: var(--wpf-text-muted);
-	margin-bottom: 6px;
+	letter-spacing: 0.06em;
+	color: var(--wpf-text-faint);
 }
 
-.wpf-settings-wrap .wpf-kpi-value {
-	font-family: var(--wpf-font-mono);
-	font-variant-numeric: tabular-nums;
-	font-size: 22px;
-	font-weight: 700;
-	letter-spacing: -0.02em;
-	line-height: 1.2;
+.wpf-settings-wrap .wpf-nav-group-label:first-child {
+	margin-top: 2px;
+}
+
+.wpf-settings-wrap .wpf-nav-tab {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	min-height: 44px;
+	padding: 8px 10px;
+	border: 1px solid transparent;
+	border-radius: 8px;
+	background: transparent;
+	color: var(--wpf-text-secondary);
+	font-family: var(--wpf-font-sans);
+	font-size: 13px;
+	font-weight: 500;
+	text-align: left;
+	cursor: pointer;
+	transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.wpf-settings-wrap .wpf-nav-tab svg {
+	flex: 0 0 auto;
+	color: var(--wpf-text-faint);
+}
+
+.wpf-settings-wrap .wpf-nav-tab:hover {
+	background: var(--wpf-bg-app);
 	color: var(--wpf-text-primary);
 }
 
-.wpf-settings-wrap .wpf-kpi-status {
-	display: inline-flex;
-	align-self: flex-start;
-	padding: 3px 8px;
-	border-radius: 4px;
-	font-family: var(--wpf-font-mono);
-	font-size: 12px;
+.wpf-settings-wrap .wpf-nav-tab.is-active {
+	background: var(--wpf-bg-active-nav);
+	border-color: var(--wpf-accent-blue-border);
+	color: var(--wpf-accent-blue);
 	font-weight: 600;
-	line-height: 1.4;
 }
 
-.wpf-settings-wrap .wpf-kpi-status.is-standard {
+.wpf-settings-wrap .wpf-nav-tab.is-active svg {
+	color: var(--wpf-accent-blue);
+}
+
+.wpf-settings-wrap .wpf-tab-count {
+	margin-left: auto;
+	padding: 1px 6px;
+	border-radius: 999px;
 	background: var(--wpf-bg-subtle);
-	color: var(--wpf-text-secondary);
-}
-
-.wpf-settings-wrap .wpf-kpi-status.is-hardened {
-	background: var(--wpf-accent-green-bg);
-	color: var(--wpf-accent-green);
-}
-
-.wpf-settings-wrap .wpf-kpi-caption {
-	margin-top: 5px;
-	font-size: 12px;
-	color: var(--wpf-text-faint);
+	color: var(--wpf-text-muted);
+	font-family: var(--wpf-font-mono);
 	font-variant-numeric: tabular-nums;
+	font-size: 11px;
+	font-weight: 600;
+}
+
+.wpf-settings-wrap .wpf-nav-tab.is-active .wpf-tab-count {
+	background: #dbeafe;
+	color: #1d4ed8;
+}
+
+.wpf-settings-wrap .wpf-sidebar-footer {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-top: 14px;
+	padding: 12px 10px 2px;
+	border-top: 1px solid var(--wpf-bg-subtle);
+}
+
+.wpf-settings-wrap .wpf-version-badge {
+	display: inline-block;
+	padding: 2px 7px;
+	border: 1px solid var(--wpf-border-light);
+	border-radius: 999px;
+	background: var(--wpf-bg-subtle);
+	color: var(--wpf-text-muted);
+	font-family: var(--wpf-font-mono);
+	font-variant-numeric: tabular-nums;
+	font-size: 11px;
+	font-weight: 600;
+}
+
+/* Main Content Column */
+.wpf-settings-wrap .wpf-main-content {
+	min-width: 0;
+}
+
+.wpf-settings-wrap .wpf-tab-panel[hidden] {
+	display: none;
 }
 
 /* Accessible Inline Toast */
@@ -220,7 +312,7 @@
 	padding: 12px 16px;
 	border: 1px solid var(--wpf-border-light);
 	border-left: 3px solid var(--wpf-accent-blue);
-	border-radius: 6px;
+	border-radius: 8px;
 	background: var(--wpf-bg-card);
 	box-shadow: 0 1px 2px var(--wpf-border-subtle);
 	color: var(--wpf-text-primary);
@@ -244,12 +336,21 @@
 .wpf-settings-wrap .wpf-card {
 	background: var(--wpf-bg-card);
 	border: 1px solid var(--wpf-border-light);
-	border-radius: 8px;
+	border-radius: 12px;
 	box-shadow: 0 1px 2px var(--wpf-border-subtle);
-	padding: 20px;
-	margin-bottom: 18px;
+	padding: 22px;
+	margin-bottom: 16px;
 	width: 100%;
 	max-width: 100%;
+}
+
+.wpf-settings-wrap .wpf-card-header-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 14px;
 }
 
 .wpf-settings-wrap .wpf-card-title {
@@ -269,6 +370,10 @@
 	line-height: 1.5;
 }
 
+.wpf-settings-wrap .wpf-role-note {
+	margin-top: 8px;
+}
+
 /* Technical Code Pill */
 .wpf-settings-wrap .wpf-tech-pill {
 	display: inline-block;
@@ -277,7 +382,7 @@
 	border-radius: 4px;
 	padding: 2px 6px;
 	font-family: var(--wpf-font-mono);
-	font-size: 12px;
+	font-size: 11.5px;
 	color: #1e293b;
 	overflow-wrap: anywhere;
 }
@@ -289,7 +394,7 @@
 	min-height: 44px;
 	padding: 8px 12px;
 	border: 1px solid var(--wpf-border-strong);
-	border-radius: 6px;
+	border-radius: 8px;
 	background: var(--wpf-bg-card);
 	color: var(--wpf-text-primary);
 	font-size: 14px;
@@ -302,7 +407,7 @@
 	box-shadow: 0 0 0 1px var(--wpf-accent-blue);
 }
 
-/* Toolbar: Search & Segmented Status Filter Pills */
+/* Toolbar: Search & Filter Pills */
 .wpf-settings-wrap .wpf-toolbar {
 	display: flex;
 	flex-wrap: wrap;
@@ -322,14 +427,19 @@
 	gap: 6px;
 }
 
-.wpf-settings-wrap .wpf-pill {
+.wpf-settings-wrap .wpf-log-filters {
+	margin-bottom: 14px;
+}
+
+.wpf-settings-wrap .wpf-pill,
+.wpf-settings-wrap .wpf-log-pill {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
 	min-height: 44px;
 	padding: 0 12px;
 	border: 1px solid var(--wpf-border-light);
-	border-radius: 6px;
+	border-radius: 8px;
 	background: var(--wpf-bg-app);
 	color: var(--wpf-text-secondary);
 	font-size: 13px;
@@ -338,12 +448,14 @@
 	transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-.wpf-settings-wrap .wpf-pill:hover {
+.wpf-settings-wrap .wpf-pill:hover,
+.wpf-settings-wrap .wpf-log-pill:hover {
 	background: var(--wpf-bg-subtle);
 	border-color: var(--wpf-border-strong);
 }
 
-.wpf-settings-wrap .wpf-pill.is-active {
+.wpf-settings-wrap .wpf-pill.is-active,
+.wpf-settings-wrap .wpf-log-pill.is-active {
 	background: var(--wpf-accent-primary);
 	border-color: var(--wpf-accent-primary);
 	color: #ffffff;
@@ -374,7 +486,7 @@
 	margin-bottom: 12px;
 	padding: 8px 12px;
 	border: 1px solid var(--wpf-border-light);
-	border-radius: 6px;
+	border-radius: 8px;
 	background: var(--wpf-bg-app);
 }
 
@@ -401,10 +513,10 @@
 
 /* Plugin Checkbox List */
 .wpf-settings-wrap .wpf-plugin-checkboxes {
-	max-height: 360px;
+	max-height: 440px;
 	overflow-y: auto;
 	border: 1px solid var(--wpf-border-light);
-	border-radius: 6px;
+	border-radius: 8px;
 	background: var(--wpf-bg-card);
 	padding: 4px;
 }
@@ -415,7 +527,7 @@
 	gap: 10px;
 	min-height: 44px;
 	padding: 8px 10px;
-	border-radius: 5px;
+	border-radius: 6px;
 	border-bottom: 1px solid var(--wpf-bg-subtle);
 	cursor: pointer;
 	transition: background-color 0.12s ease;
@@ -488,12 +600,12 @@
 
 .wpf-settings-wrap .wpf-empty-state {
 	margin: 12px 0 0;
-	padding: 16px;
+	padding: 18px;
 	text-align: center;
 	color: var(--wpf-text-faint);
 	background: var(--wpf-bg-app);
 	border: 1px dashed var(--wpf-border-strong);
-	border-radius: 6px;
+	border-radius: 8px;
 	font-size: 13px;
 }
 
@@ -518,7 +630,7 @@
 
 .wpf-settings-wrap .wpf-group-item {
 	border: 1px solid var(--wpf-border-light);
-	border-radius: 6px;
+	border-radius: 8px;
 	padding: 14px;
 	background: var(--wpf-bg-app);
 }
@@ -545,7 +657,7 @@
 	overflow-y: auto;
 	padding: 8px;
 	border: 1px solid var(--wpf-border-light);
-	border-radius: 5px;
+	border-radius: 6px;
 	background: var(--wpf-bg-card);
 }
 
@@ -612,7 +724,7 @@
 	gap: 4px;
 	padding: 8px;
 	border: 1px solid var(--wpf-border-light);
-	border-radius: 6px;
+	border-radius: 8px;
 	background: var(--wpf-bg-app);
 }
 
@@ -650,7 +762,7 @@
 	gap: 12px;
 	padding: 12px 14px;
 	border: 1px solid var(--wpf-border-light);
-	border-radius: 6px;
+	border-radius: 8px;
 	background: var(--wpf-bg-app);
 	cursor: pointer;
 	transition: border-color 0.15s ease, background-color 0.15s ease;
@@ -678,7 +790,7 @@
 .wpf-settings-wrap .wpf-emergency-note {
 	margin: 14px 0 0;
 	padding: 10px 12px;
-	border-radius: 6px;
+	border-radius: 8px;
 	background: var(--wpf-accent-amber-bg);
 	border: 1px solid #fde68a;
 	border-left: 3px solid var(--wpf-accent-amber);
@@ -688,6 +800,94 @@
 	overflow-wrap: anywhere;
 }
 
+/* Activity & Revision Log Table */
+.wpf-settings-wrap .wpf-table-container {
+	width: 100%;
+	overflow-x: auto;
+	-webkit-overflow-scrolling: touch;
+	border: 1px solid var(--wpf-border-light);
+	border-radius: 8px;
+}
+
+.wpf-settings-wrap .wpf-data-table {
+	width: 100%;
+	border-collapse: separate;
+	border-spacing: 0;
+	font-size: 13px;
+}
+
+.wpf-settings-wrap .wpf-data-table th {
+	background: var(--wpf-bg-app);
+	color: var(--wpf-text-muted);
+	font-size: 11px;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	padding: 10px 12px;
+	border-bottom: 1px solid var(--wpf-border-light);
+	text-align: left;
+	white-space: nowrap;
+}
+
+.wpf-settings-wrap .wpf-data-table td {
+	padding: 10px 12px;
+	border-bottom: 1px solid var(--wpf-bg-subtle);
+	color: var(--wpf-text-secondary);
+	vertical-align: middle;
+}
+
+.wpf-settings-wrap .wpf-data-table tbody tr:last-child td {
+	border-bottom: 0;
+}
+
+.wpf-settings-wrap .wpf-data-table tbody tr[hidden] {
+	display: none;
+}
+
+.wpf-settings-wrap .wpf-mono-cell {
+	font-family: var(--wpf-font-mono);
+	font-variant-numeric: tabular-nums;
+	font-size: 12px;
+	white-space: nowrap;
+}
+
+.wpf-settings-wrap .wpf-log-plugin-name {
+	font-weight: 600;
+	color: var(--wpf-text-primary);
+	margin-bottom: 2px;
+}
+
+.wpf-settings-wrap .wpf-action-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px 8px;
+	border-radius: 4px;
+	font-family: var(--wpf-font-mono);
+	font-size: 11px;
+	font-weight: 600;
+	background: var(--wpf-bg-subtle);
+	color: var(--wpf-text-secondary);
+}
+
+.wpf-settings-wrap .wpf-action-badge.is-installed,
+.wpf-settings-wrap .wpf-action-badge.is-activated,
+.wpf-settings-wrap .wpf-action-badge.is-unhidden {
+	background: var(--wpf-accent-green-bg);
+	color: var(--wpf-accent-green);
+}
+
+.wpf-settings-wrap .wpf-action-badge.is-deactivated,
+.wpf-settings-wrap .wpf-action-badge.is-hidden,
+.wpf-settings-wrap .wpf-action-badge.is-updated {
+	background: var(--wpf-accent-amber-bg);
+	color: var(--wpf-accent-amber);
+}
+
+.wpf-settings-wrap .wpf-action-badge.is-deleted {
+	background: var(--wpf-accent-red-bg);
+	color: var(--wpf-accent-red);
+}
+
 /* Submit Bar */
 .wpf-settings-wrap .wpf-submit-bar {
 	display: flex;
@@ -695,12 +895,16 @@
 	margin-top: 8px;
 }
 
+.wpf-settings-wrap .wpf-submit-bar[hidden] {
+	display: none;
+}
+
 /* Accessible Confirmation Modal (<dialog>) */
 .wpf-settings-wrap .wpf-dialog {
 	width: min(440px, calc(100vw - 32px));
 	padding: 0;
 	border: 1px solid var(--wpf-border-light);
-	border-radius: 10px;
+	border-radius: 12px;
 	box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22);
 	background: var(--wpf-bg-card);
 	color: var(--wpf-text-primary);
@@ -736,15 +940,36 @@
 	gap: 10px;
 }
 
-/* Tablet Breakpoint */
+/* Tablet Breakpoint: Collapse Sidebar Above Content */
 @media (max-width: 960px) {
-	.wpf-settings-wrap .wpf-kpi-grid {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
+	.wpf-settings-wrap .wpf-app-shell {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.wpf-settings-wrap .wpf-sidebar {
+		position: static;
+		padding: 10px;
+	}
+
+	.wpf-settings-wrap .wpf-nav-tabs {
+		flex-direction: row;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+
+	.wpf-settings-wrap .wpf-nav-group-label,
+	.wpf-settings-wrap .wpf-sidebar-footer {
+		display: none;
+	}
+
+	.wpf-settings-wrap .wpf-nav-tab {
+		width: auto;
 	}
 }
 
 /* Mobile Breakpoint (375px-782px) */
 @media (max-width: 782px) {
+	.wpf-settings-wrap .wpf-topbar,
 	.wpf-settings-wrap .wpf-card {
 		padding: 16px;
 	}
@@ -755,12 +980,12 @@
 	}
 
 	.wpf-settings-wrap .wpf-preset-buttons,
-	.wpf-settings-wrap .wpf-header-actions {
+	.wpf-settings-wrap .wpf-topbar-meta {
 		width: 100%;
 	}
 
 	.wpf-settings-wrap .wpf-preset-buttons .button,
-	.wpf-settings-wrap .wpf-header-actions .wpf-btn,
+	.wpf-settings-wrap .wpf-topbar-meta .wpf-btn,
 	.wpf-settings-wrap .wpf-add-group-row .button,
 	.wpf-settings-wrap .wpf-submit-bar .wpf-btn {
 		width: 100%;
@@ -775,10 +1000,7 @@
 
 /* Ultra-Small Mobile (280px-360px) */
 @media (max-width: 360px) {
-	.wpf-settings-wrap .wpf-kpi-grid {
-		grid-template-columns: minmax(0, 1fr);
-	}
-
+	.wpf-settings-wrap .wpf-topbar,
 	.wpf-settings-wrap .wpf-card {
 		padding: 12px;
 	}
