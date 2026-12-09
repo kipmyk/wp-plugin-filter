@@ -1,6 +1,6 @@
 === WP Plugin Filter ===
 Contributors: mikekipruto
-Tags: filter, hide, admin, management, agency
+Tags: hide plugins, plugin manager, plugin organizer, white label, admin
 Requires at least: 6.3
 Tested up to: 7.2
 Requires PHP: 7.4
@@ -8,64 +8,86 @@ Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Hide selected plugins from the WordPress admin plugins list, organize plugins into custom tabs, and harden agency/client handoffs.
+Hide plugins from the WordPress admin list, organize plugins into custom tabs, lock critical plugins for clients, and track plugin activity.
 
 == Description ==
 
-WP Plugin Filter is a lightweight, zero-bloat WordPress plugin that lets you hide specific plugins from the Plugins list, organize large plugin lists into custom tabs, and configure role- and user-based visibility rules for clean client handoffs.
+Need to **hide plugins from the WordPress Plugins list**, organize a large plugin stack into custom tabs, or prevent clients from accidentally deactivating essential plugins?
 
-Hidden plugins remain fully active and functional—they are simply tucked away from visual clutter or restricted users.
+**WP Plugin Filter** is a lightweight, zero-bloat WordPress plugin manager built for site administrators, agencies, and freelancers. Hidden plugins stay active and functional in the background—they are simply kept out of sight from visual clutter or restricted users.
+
+= Built For =
+
+* **Agencies & Freelancers:** Hand off clean WordPress dashboards to clients by hiding internal utility plugins (caching, security, SEO, ACF, or WP Plugin Filter itself) even from other Administrators.
+* **Sites with Many Plugins:** Group 30–100+ installed plugins into custom tabs on the Plugins screen (e.g., *SEO*, *Security*, *WooCommerce*, *Custom*).
+* **Multi-Admin & Multisite Teams:** Track who installed, updated, activated, deactivated, deleted, or hid any plugin with a built-in, zero-bloat Activity Log.
 
 = Key Features =
 
-* **Hide Selected Plugins:** Hide internal or utility plugins from the main Plugins list while keeping them active.
-* **Custom Plugin Tabs / Groups:** Organize plugins into your own custom tabs on the Plugins screen (e.g., SEO, Security, WooCommerce).
-* **Role- & User-Based Visibility:** Hide selected plugins globally, only for specific plugin-capable roles, or for all non-whitelisted users (including other Administrators on client sites).
-* **Opt-In Stealth Mode:** Optionally hide WP Plugin Filter itself, its admin menu, and the Hidden tab from restricted users (with an automatic anti-lockout guard and `WPPF_DISABLE_HIDE` emergency override).
-* **Opt-In Plugin Locking:** Prevent restricted users from deactivating, deleting, or editing protected plugins—including bulk actions and direct URL requests.
-* **Opt-In Update Badge Hiding:** Visually subtract hidden plugin update counts from the admin sidebar badge for restricted users without disabling real WordPress update checks, while showing an update indicator on the Hidden tab for authorized admins.
-* **Plugin Activity & Revision Log:** Lightweight, non-autoloaded audit trail of the last 100 plugin installs, updates, activations, deactivations, deletions, and hide/unhide actions with user attribution.
-* **Clean Tabbed Settings UI:** Sidebar-navigated Command Center with AJAX Save Settings, live search, status filter pills, and assets loaded exclusively on the plugin settings page.
-* **Multisite Network Admin & WP-CLI Support:** Full Network Admin support plus `wp plugin-filter list`, `hide`, `unhide`, `reset`, and `log` commands.
-* **Developer Friendly:** Clean extension hooks (`wppfilter_hidden_plugins`, `wppfilter_user_has_access`, `wppfilter_user_is_restricted`, `wppfilter_protected_plugins`) and clean uninstall.
+* **Hide Selected Plugins:** Hide plugins individually via row actions, in bulk, or from the tabbed settings page without deactivating them.
+* **Custom Plugin Tabs / Groups:** Create your own custom filter tabs right on `plugins.php` to organize large plugin lists.
+* **Role- & User-Based Visibility:** Hide selected plugins globally, for specific plugin-capable roles, or for all non-whitelisted users (including other Administrators on client sites).
+* **Opt-In Stealth Mode:** Optionally hide WP Plugin Filter itself, its sidebar menu, and the Hidden tab from restricted users—protected by an automatic anti-lockout guard and a `wp-config.php` emergency bypass constant (`WPPF_DISABLE_HIDE`).
+* **Opt-In Plugin Locking:** Block deactivation, deletion, and plugin file editing of hidden plugins for restricted users across row links, bulk actions, and direct URLs.
+* **Opt-In Update Badge Hiding:** Visually subtract hidden plugin update counts from the admin sidebar badge for restricted users without disabling real WordPress update checks or auto-updates, while showing an update indicator on the Hidden tab for authorized admins.
+* **Plugin Activity & Revision Log:** Non-autoloaded audit trail of the last 100 plugin installs, updates, activations, deactivations, deletions, and hide/unhide actions with user attribution and instant AJAX Clear Log.
+* **Fast, Clean Settings UI:** Tabbed sidebar layout with AJAX Save Settings (no page reload), live search, status filter pills, one-click Unhide All, optional submenu placement under **Plugins → Plugin Filter**, and assets loaded exclusively on the settings page.
+* **Multisite Network Admin & WP-CLI:** Full Network Admin support plus `wp plugin-filter list`, `hide`, `unhide`, `reset`, and `log` commands.
+* **Developer Hooks & Clean Uninstall:** Extend behavior via `wppfilter_hidden_plugins`, `wppfilter_user_has_access`, `wppfilter_user_is_restricted`, and `wppfilter_protected_plugins`, with full option cleanup on uninstall.
+
+= WP-CLI Commands =
+
+`wp plugin-filter list [--network] [--format=table|json|csv|yaml]`
+`wp plugin-filter hide <plugin-slug> [--network]`
+`wp plugin-filter unhide <plugin-slug> [--network]`
+`wp plugin-filter reset [--network] [--yes]`
+`wp plugin-filter log [--limit=25] [--network]`
 
 = Support & Documentation =
 
-Visit the [Documentation](https://mike.co.ke/wordpress-category/wp-plugin-filter/) for setup guides and developer hooks. If you encounter any issues or need help, post in the [Support Forum](https://wordpress.org/support/plugin/wp-plugin-filter/#new-topic-0).
+Read the [Documentation](https://mike.co.ke/wordpress-category/wp-plugin-filter/) for setup guides and developer hooks, or open a thread in the [WordPress.org Support Forum](https://wordpress.org/support/plugin/wp-plugin-filter/#new-topic-0).
 
 == Installation ==
 
-1. Upload the `wp-plugin-filter` folder to the `/wp-content/plugins/` directory, or install directly from **Plugins → Add New**.
-2. Activate the plugin through the **Plugins** menu in WordPress.
-3. Go to **Plugin Filter** in the admin dashboard sidebar (or **Plugins → Plugin Filter** if submenu placement is enabled) to select plugins to hide, create custom plugin groups, configure visibility or agency handoff rules, and review the Activity Log.
+1. Upload the `wp-plugin-filter` folder to `/wp-content/plugins/`, or install **WP Plugin Filter** directly from **Plugins → Add New**.
+2. Activate the plugin through the **Plugins** screen in WordPress.
+3. Open **Plugin Filter** in the admin sidebar (or **Plugins → Plugin Filter** if submenu placement is enabled) to hide plugins, create custom plugin tabs, configure client handoff rules, or inspect the Activity Log.
 
 == Frequently Asked Questions ==
 
-= Can I still use the hidden plugins after hiding them? =
+= Can I still use hidden plugins after hiding them? =
 
-Yes. Hiding plugins from the plugins list does not deactivate or uninstall them. They continue running normally.
+Yes. Hiding a plugin only removes it from the Plugins list view—it stays active and continues running normally.
+
+= How can I hide plugins from other Administrators on a client site? =
+
+Open **Plugin Filter → Access & Security**, select your account under **Whitelisted Primary Administrators**, and set **Who Should Hidden Plugins Be Hidden From?** to **Non-Whitelisted Users Only**. You can also enable **Stealth Mode** and **Lock / Protect Hidden Plugins** for full client handoff protection.
 
 = How can I unhide a plugin that I previously hid? =
 
 There are four ways to unhide a plugin:
-1. Click the **Hidden** tab on the Plugins list page and click the **Unhide** row action link.
+1. Click the **Hidden** tab on the Plugins screen and click **Unhide** on the plugin row.
 2. Select plugins under the **Hidden** tab and apply the **Unhide** bulk action.
-3. Open **Plugin Filter** settings, uncheck the plugin(s), and click **Save Settings** (or click **Unhide All**).
+3. Open **Plugin Filter → Hidden Plugins**, uncheck the plugin(s), and click **Save Settings** (or click **Unhide All**).
 4. Run `wp plugin-filter unhide <plugin-slug>` via WP-CLI.
 
 = What if I lock myself out when using Stealth Mode? =
 
-WP Plugin Filter includes a built-in anti-lockout guard that automatically keeps your account in **Whitelisted Primary Administrators** when enabling Stealth Mode or user-based restrictions. As an additional emergency override, you can add the following line to `wp-config.php` to immediately suspend all hiding, stealth, and lock rules:
+WP Plugin Filter automatically keeps your account in **Whitelisted Primary Administrators** when enabling Stealth Mode or user-based restrictions. As an emergency override, add this line to `wp-config.php` to immediately suspend all hiding, stealth, and lock rules:
 
 `define( 'WPPF_DISABLE_HIDE', true );`
 
 = Does "Hide Update Badges" disable WordPress updates? =
 
-No. It only hides the visual sidebar update badge and inline update row for restricted users. Real WordPress update checks and automatic updates continue to run normally, and authorized administrators still see an update count badge on the **Hidden** tab.
+No. It only hides the visual sidebar update badge and inline update row for restricted users. Real WordPress update checks and automatic updates continue normally, and authorized administrators still see an update count badge on the **Hidden** tab.
 
-= Who has access to configure WP Plugin Filter settings? =
+= Who can configure WP Plugin Filter settings? =
 
-Administrators (`manage_options`) have access by default. Under **Access & Security**, you can delegate plugin-hiding access to additional roles that hold plugin management capabilities (`activate_plugins`, `install_plugins`, `edit_plugins`, `update_plugins`, or `delete_plugins`), while keeping security and hardening settings restricted to Administrators (or your Whitelisted Primary Administrators).
+Administrators (`manage_options`) have access by default. Under **Access & Security**, you can delegate plugin-hiding access to other roles that hold real plugin management capabilities (`activate_plugins`, `install_plugins`, `edit_plugins`, `update_plugins`, or `delete_plugins`), while security settings remain restricted to Administrators.
+
+= Will this plugin slow down my website? =
+
+No. WP Plugin Filter has zero frontend overhead—its CSS and JS load exclusively on the Plugin Filter admin settings page, and the Activity Log option is stored with `autoload = false`.
 
 == Screenshots ==
 
