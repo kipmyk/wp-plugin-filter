@@ -165,7 +165,7 @@ class WPPluginFilterAdmin {
 			this.activeViewSubtitle.textContent = targetBtn.dataset.subtitle;
 		}
 		if (this.submitBar) {
-			this.submitBar.hidden = activeKey === 'activity';
+			this.submitBar.hidden = activeKey === 'activity' || activeKey === 'about';
 		}
 
 		if (updateHash && window.history && typeof window.history.replaceState === 'function') {

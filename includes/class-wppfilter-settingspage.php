@@ -50,6 +50,7 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 			$stealth_mode       = (bool) WPPFilter_AdminSettings::get_option( 'wpf_stealth_mode', false );
 			$lock_protected     = (bool) WPPFilter_AdminSettings::get_option( 'wpf_lock_protected_plugins', false );
 			$hide_update_badges = (bool) WPPFilter_AdminSettings::get_option( 'wpf_hide_update_badges', false );
+			$hide_plugins_menu  = (bool) WPPFilter_AdminSettings::get_option( 'wpf_hide_plugins_menu', false );
 			$activity_entries   = $can_manage_security ? WPPFilter_ActivityLog::get_entries( 100 ) : array();
 
 			$active_count   = 0;
@@ -80,6 +81,9 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 			}
 			if ( $lock_protected ) {
 				$hardening_tags[] = __( 'Locked', 'wp-plugin-filter' );
+			}
+			if ( $hide_plugins_menu ) {
+				$hardening_tags[] = __( 'Menu Hidden', 'wp-plugin-filter' );
 			}
 			if ( $hide_update_badges ) {
 				$hardening_tags[] = __( 'Quiet Updates', 'wp-plugin-filter' );
@@ -236,6 +240,22 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 									<?php endif; ?>
 								</button>
 							<?php endif; ?>
+
+							<div class="wpf-nav-group-label"><?php echo esc_html__( 'Resources', 'wp-plugin-filter' ); ?></div>
+							<button
+								type="button"
+								role="tab"
+								id="wpf-tab-btn-about"
+								class="wpf-nav-tab"
+								aria-selected="false"
+								aria-controls="wpf-panel-about"
+								data-tab="about"
+								data-title="<?php echo esc_attr__( 'About & Support', 'wp-plugin-filter' ); ?>"
+								data-subtitle="<?php echo esc_attr__( 'Plugin information, documentation, WordPress.org links, and issue reporting.', 'wp-plugin-filter' ); ?>"
+							>
+								<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+								<span><?php echo esc_html__( 'About & Support', 'wp-plugin-filter' ); ?></span>
+							</button>
 						</div>
 						<div class="wpf-sidebar-footer">
 							<span class="wpf-version-badge">v<?php echo esc_html( WPPFILTER_VERSION ); ?></span>
@@ -501,6 +521,16 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 										</label>
 
 										<label class="wpf-toggle-item">
+											<input type="checkbox" name="wpf_hide_plugins_menu" value="1" <?php checked( $hide_plugins_menu ); ?>>
+											<div>
+												<strong><?php echo esc_html__( 'Hide Plugins Menu & Redirect plugins.php', 'wp-plugin-filter' ); ?></strong>
+												<p class="wpf-field-help">
+													<?php echo esc_html__( 'Remove the Plugins menu item from the sidebar and redirect direct visits to plugins.php back to the Dashboard for restricted users. Whitelisted administrators and WPPF_DISABLE_HIDE always bypass this rule.', 'wp-plugin-filter' ); ?>
+												</p>
+											</div>
+										</label>
+
+										<label class="wpf-toggle-item">
 											<input type="checkbox" name="wpf_hide_update_badges" value="1" <?php checked( $hide_update_badges ); ?>>
 											<div>
 												<strong><?php echo esc_html__( 'Hide Update Badges for Restricted Users', 'wp-plugin-filter' ); ?></strong>
@@ -589,6 +619,63 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 							<?php endif; ?>
 						</section>
 					<?php endif; ?>
+
+					<!-- Tab 6: About & Support -->
+					<section id="wpf-panel-about" class="wpf-card wpf-tab-panel" role="tabpanel" aria-labelledby="wpf-tab-btn-about" data-tab-panel="about" hidden>
+						<h2 class="wpf-card-title"><?php echo esc_html__( 'About WP Plugin Filter', 'wp-plugin-filter' ); ?></h2>
+						<p class="wpf-card-desc">
+							<?php echo esc_html__( 'WP Plugin Filter is a lightweight, zero-bloat plugin manager built for WordPress administrators, agencies, and freelancers. Hidden plugins stay active while keeping client dashboards clean and protected.', 'wp-plugin-filter' ); ?>
+						</p>
+
+						<div class="wpf-about-meta-grid">
+							<div class="wpf-about-meta-card">
+								<span class="wpf-subsection-title"><?php echo esc_html__( 'Plugin Version', 'wp-plugin-filter' ); ?></span>
+								<strong class="wpf-mono">v<?php echo esc_html( WPPFILTER_VERSION ); ?></strong>
+							</div>
+							<div class="wpf-about-meta-card">
+								<span class="wpf-subsection-title"><?php echo esc_html__( 'WordPress Runtime', 'wp-plugin-filter' ); ?></span>
+								<strong class="wpf-mono"><?php echo esc_html( get_bloginfo( 'version' ) ); ?></strong>
+							</div>
+							<div class="wpf-about-meta-card">
+								<span class="wpf-subsection-title"><?php echo esc_html__( 'PHP Runtime', 'wp-plugin-filter' ); ?></span>
+								<strong class="wpf-mono"><?php echo esc_html( PHP_VERSION ); ?></strong>
+							</div>
+							<div class="wpf-about-meta-card">
+								<span class="wpf-subsection-title"><?php echo esc_html__( 'Author', 'wp-plugin-filter' ); ?></span>
+								<a href="https://mike.co.ke/" target="_blank" rel="noopener noreferrer" class="wpf-about-inline-link">Mike Kipruto</a>
+							</div>
+						</div>
+
+						<div class="wpf-subsection">
+							<h3 class="wpf-subsection-title"><?php echo esc_html__( 'Documentation, Support & Feedback', 'wp-plugin-filter' ); ?></h3>
+							<div class="wpf-resource-grid">
+								<a class="wpf-resource-card" href="https://mike.co.ke/wordpress/getting-started-with-wp-plugin-filter/" target="_blank" rel="noopener noreferrer">
+									<strong><?php echo esc_html__( 'Getting Started Guide', 'wp-plugin-filter' ); ?></strong>
+									<span><?php echo esc_html__( 'Step-by-step instructions for hiding plugins, custom tabs, and menu placement.', 'wp-plugin-filter' ); ?></span>
+								</a>
+								<a class="wpf-resource-card" href="https://mike.co.ke/wordpress/how-to-use-wp-plugin-filter/" target="_blank" rel="noopener noreferrer">
+									<strong><?php echo esc_html__( 'Agency Handoff Playbook', 'wp-plugin-filter' ); ?></strong>
+									<span><?php echo esc_html__( 'Configure whitelisted admins, Stealth Mode, plugin locking, and Activity Log monitoring.', 'wp-plugin-filter' ); ?></span>
+								</a>
+								<a class="wpf-resource-card" href="https://wordpress.org/plugins/wp-plugin-filter/" target="_blank" rel="noopener noreferrer">
+									<strong><?php echo esc_html__( 'WordPress.org Plugin Page', 'wp-plugin-filter' ); ?></strong>
+									<span><?php echo esc_html__( 'View releases, changelog, and leave a review on WordPress.org.', 'wp-plugin-filter' ); ?></span>
+								</a>
+								<a class="wpf-resource-card" href="https://wordpress.org/support/plugin/wp-plugin-filter/#new-topic-0" target="_blank" rel="noopener noreferrer">
+									<strong><?php echo esc_html__( 'WordPress.org Support Forum', 'wp-plugin-filter' ); ?></strong>
+									<span><?php echo esc_html__( 'Browse support discussions or post a question to the community.', 'wp-plugin-filter' ); ?></span>
+								</a>
+								<a class="wpf-resource-card" href="https://github.com/kipmyk/wp-plugin-filter/issues/new" target="_blank" rel="noopener noreferrer">
+									<strong><?php echo esc_html__( 'Report a Bug or Request a Feature', 'wp-plugin-filter' ); ?></strong>
+									<span><?php echo esc_html__( 'Submit bug reports or feature suggestions directly on GitHub.', 'wp-plugin-filter' ); ?></span>
+								</a>
+								<a class="wpf-resource-card" href="https://github.com/kipmyk/wp-plugin-filter" target="_blank" rel="noopener noreferrer">
+									<strong><?php echo esc_html__( 'GitHub Repository', 'wp-plugin-filter' ); ?></strong>
+									<span><?php echo esc_html__( 'Inspect source code, open issues, and upcoming releases.', 'wp-plugin-filter' ); ?></span>
+								</a>
+							</div>
+						</div>
+					</section>
 					</main>
 				</div>
 
