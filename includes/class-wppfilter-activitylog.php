@@ -77,8 +77,13 @@ if ( ! class_exists( 'WPPFilter_ActivityLog' ) ) {
 		 * @param bool   $network_wide Whether the action was network-wide on Multisite.
 		 */
 		public static function record( $action, $plugin_file, $plugin_name = '', $network_wide = false ) {
+			if ( ! is_scalar( $action ) || ! is_scalar( $plugin_file ) ) {
+				return;
+			}
+
 			$action      = sanitize_key( (string) $action );
 			$plugin_file = sanitize_text_field( (string) $plugin_file );
+			$plugin_name = is_scalar( $plugin_name ) ? (string) $plugin_name : '';
 
 			if ( '' === $plugin_file || ! in_array( $action, self::ALLOWED_ACTIONS, true ) ) {
 				return;
@@ -262,6 +267,9 @@ if ( ! class_exists( 'WPPFilter_ActivityLog' ) ) {
 		 * @param string $plugin_file Plugin basename.
 		 */
 		public function on_before_delete_plugin( $plugin_file ) {
+			if ( ! is_scalar( $plugin_file ) ) {
+				return;
+			}
 			$plugin_file = sanitize_text_field( (string) $plugin_file );
 			if ( '' !== $plugin_file ) {
 				self::$pending_deleted_names[ $plugin_file ] = self::resolve_plugin_name( $plugin_file );

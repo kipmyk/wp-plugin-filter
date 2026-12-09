@@ -40,7 +40,9 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 			add_action( 'wp_ajax_delete-plugin', array( $this, 'block_ajax_delete_protected_plugin' ), 1 );
 			add_action( 'admin_init', array( $this, 'redirect_restricted_plugins_page' ), 1 );
 			add_action( 'admin_menu', array( $this, 'hide_plugins_menu_for_restricted' ), 999 );
+			add_action( 'network_admin_menu', array( $this, 'hide_plugins_menu_for_restricted' ), 999 );
 			add_action( 'admin_menu', array( $this, 'adjust_restricted_update_badges' ), 999 );
+			add_action( 'network_admin_menu', array( $this, 'adjust_restricted_update_badges' ), 999 );
 			add_action( 'load-plugins.php', array( $this, 'suppress_restricted_plugin_update_rows' ) );
 		}
 
@@ -51,9 +53,9 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 		 */
 		private function get_current_plugin_status() {
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			if ( isset( $_REQUEST['plugin_status'] ) ) {
+			if ( isset( $_REQUEST['plugin_status'] ) && is_scalar( $_REQUEST['plugin_status'] ) ) {
 				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-				return sanitize_key( wp_unslash( $_REQUEST['plugin_status'] ) );
+				return sanitize_key( wp_unslash( (string) $_REQUEST['plugin_status'] ) );
 			}
 			return '';
 		}
@@ -297,12 +299,12 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 			}
 
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			if ( ! isset( $_GET['action'] ) || ! isset( $_GET['plugin'] ) ) {
+			if ( ! isset( $_GET['action'], $_GET['plugin'] ) || ! is_scalar( $_GET['action'] ) || ! is_scalar( $_GET['plugin'] ) ) {
 				return;
 			}
 
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			$action = sanitize_key( wp_unslash( $_GET['action'] ) );
+			$action = sanitize_key( wp_unslash( (string) $_GET['action'] ) );
 			if ( 'hide' !== $action && 'unhide' !== $action ) {
 				return;
 			}
@@ -312,7 +314,7 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 			}
 
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			$plugin = sanitize_text_field( wp_unslash( $_GET['plugin'] ) );
+			$plugin = sanitize_text_field( wp_unslash( (string) $_GET['plugin'] ) );
 
 			if ( 'hide' === $action ) {
 				check_admin_referer( 'hide-plugin_' . $plugin );
@@ -442,9 +444,15 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 			// Block plugin file editor for protected plugins (including default first-plugin load).
 			if ( 'plugin-editor.php' === $pagenow ) {
 				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-				$requested_plugin = isset( $_REQUEST['plugin'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['plugin'] ) ) : '';
+				$requested_plugin = isset( $_REQUEST['plugin'] ) && is_scalar( $_REQUEST['plugin'] )
+					// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+					? sanitize_text_field( wp_unslash( (string) $_REQUEST['plugin'] ) )
+					: '';
 				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-				$requested_file = isset( $_REQUEST['file'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['file'] ) ) : '';
+				$requested_file = isset( $_REQUEST['file'] ) && is_scalar( $_REQUEST['file'] )
+					// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+					? sanitize_text_field( wp_unslash( (string) $_REQUEST['file'] ) )
+					: '';
 
 				if ( '' === $requested_plugin && '' === $requested_file ) {
 					if ( ! function_exists( 'get_plugins' ) ) {
@@ -478,14 +486,14 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 			// Determine requested action from GET or POST (single or bulk).
 			$actions_to_check = array();
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			if ( isset( $_REQUEST['action'] ) && '-1' !== $_REQUEST['action'] ) {
+			if ( isset( $_REQUEST['action'] ) && is_scalar( $_REQUEST['action'] ) && '-1' !== (string) $_REQUEST['action'] ) {
 				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-				$actions_to_check[] = sanitize_key( wp_unslash( $_REQUEST['action'] ) );
+				$actions_to_check[] = sanitize_key( wp_unslash( (string) $_REQUEST['action'] ) );
 			}
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			if ( isset( $_REQUEST['action2'] ) && '-1' !== $_REQUEST['action2'] ) {
+			if ( isset( $_REQUEST['action2'] ) && is_scalar( $_REQUEST['action2'] ) && '-1' !== (string) $_REQUEST['action2'] ) {
 				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-				$actions_to_check[] = sanitize_key( wp_unslash( $_REQUEST['action2'] ) );
+				$actions_to_check[] = sanitize_key( wp_unslash( (string) $_REQUEST['action2'] ) );
 			}
 
 			$blocked_actions = array( 'deactivate', 'deactivate-selected', 'delete-selected' );
@@ -495,14 +503,19 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 
 			$target_plugins = array();
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			if ( isset( $_REQUEST['plugin'] ) ) {
+			if ( isset( $_REQUEST['plugin'] ) && is_scalar( $_REQUEST['plugin'] ) ) {
 				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-				$target_plugins[] = sanitize_text_field( wp_unslash( $_REQUEST['plugin'] ) );
+				$target_plugins[] = sanitize_text_field( wp_unslash( (string) $_REQUEST['plugin'] ) );
 			}
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			if ( isset( $_REQUEST['checked'] ) && is_array( $_REQUEST['checked'] ) ) {
-				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-				$target_plugins = array_merge( $target_plugins, array_map( 'sanitize_text_field', wp_unslash( $_REQUEST['checked'] ) ) );
+				// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+				$raw_checked = wp_unslash( $_REQUEST['checked'] );
+				foreach ( $raw_checked as $checked_item ) {
+					if ( is_scalar( $checked_item ) ) {
+						$target_plugins[] = sanitize_text_field( (string) $checked_item );
+					}
+				}
 			}
 
 			$overlap = array_intersect( $target_plugins, $protected );
@@ -529,7 +542,10 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 			}
 
 			// phpcs:ignore WordPress.Security.NonceVerification.Missing
-			$plugin = isset( $_POST['plugin'] ) ? sanitize_text_field( wp_unslash( $_POST['plugin'] ) ) : '';
+			$plugin = isset( $_POST['plugin'] ) && is_scalar( $_POST['plugin'] )
+				// phpcs:ignore WordPress.Security.NonceVerification.Missing
+				? sanitize_text_field( wp_unslash( (string) $_POST['plugin'] ) )
+				: '';
 			if ( '' === $plugin ) {
 				return;
 			}
@@ -645,7 +661,7 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 
 			// Show bypass warning on plugins.php and the plugin settings page for authorized users.
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			$is_settings_page = isset( $_GET['page'] ) && 'wp-plugin-filter' === sanitize_key( wp_unslash( $_GET['page'] ) );
+			$is_settings_page = isset( $_GET['page'] ) && is_scalar( $_GET['page'] ) && 'wp-plugin-filter' === sanitize_key( wp_unslash( (string) $_GET['page'] ) );
 			if ( WPPFilter_AdminSettings::is_bypass_active() && ( 'plugins.php' === $pagenow || $is_settings_page ) && WPPFilter_AdminSettings::current_user_has_access() ) {
 				printf(
 					'<div class="notice notice-warning"><p>%s</p></div>',
@@ -658,7 +674,7 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 			}
 
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			if ( isset( $_GET['bulk_hide_plugins'] ) ) {
+			if ( isset( $_GET['bulk_hide_plugins'] ) && is_scalar( $_GET['bulk_hide_plugins'] ) ) {
 				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 				$count = absint( $_GET['bulk_hide_plugins'] );
 				printf(
@@ -668,7 +684,7 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 			}
 
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			if ( isset( $_GET['bulk_unhidden_plugins'] ) ) {
+			if ( isset( $_GET['bulk_unhidden_plugins'] ) && is_scalar( $_GET['bulk_unhidden_plugins'] ) ) {
 				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 				$count = absint( $_GET['bulk_unhidden_plugins'] );
 				printf(

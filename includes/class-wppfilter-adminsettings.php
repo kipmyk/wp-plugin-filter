@@ -1188,6 +1188,9 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 		 * @return string
 		 */
 		public static function sanitize_filter_mode( $mode ) {
+			if ( ! is_scalar( $mode ) ) {
+				return 'blacklist';
+			}
 			$mode = sanitize_key( (string) $mode );
 			return in_array( $mode, array( 'blacklist', 'whitelist' ), true ) ? $mode : 'blacklist';
 		}
@@ -1292,6 +1295,9 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 
 			$selected_statuses = array();
 			foreach ( $status as $value ) {
+				if ( ! is_scalar( $value ) ) {
+					continue;
+				}
 				$value = sanitize_text_field( (string) $value );
 				if ( in_array( $value, $allowed_statuses, true ) ) {
 					$selected_statuses[] = $value;
@@ -1308,6 +1314,9 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 		 * @return string
 		 */
 		public static function sanitize_tab_position( $position ) {
+			if ( ! is_scalar( $position ) ) {
+				return 'after_active';
+			}
 			$position = sanitize_text_field( (string) $position );
 			return in_array( $position, array( 'after_active', 'default' ), true ) ? $position : 'after_active';
 		}
@@ -1321,6 +1330,9 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 		public static function sanitize_menu_position( $position ) {
 			if ( ! self::can_manage_security_settings() ) {
 				return self::get_option( 'wpf_menu_position', 'top_level' );
+			}
+			if ( ! is_scalar( $position ) ) {
+				return 'top_level';
 			}
 			$position = sanitize_text_field( (string) $position );
 			return in_array( $position, array( 'top_level', 'plugins_submenu' ), true ) ? $position : 'top_level';
@@ -1380,6 +1392,9 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 			$selected_roles = array();
 
 			foreach ( $roles as $role ) {
+				if ( ! is_scalar( $role ) ) {
+					continue;
+				}
 				$role = sanitize_text_field( (string) $role );
 				if ( in_array( $role, $allowed_roles, true ) ) {
 					$selected_roles[] = $role;
@@ -1425,7 +1440,10 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 			// phpcs:ignore WordPress.Security.NonceVerification.Missing
 			$enabling_hide_menu = ! empty( $_POST['wpf_hide_plugins_menu'] );
 			// phpcs:ignore WordPress.Security.NonceVerification.Missing
-			$visibility_mode = isset( $_POST['wpf_visibility_mode'] ) ? sanitize_text_field( wp_unslash( $_POST['wpf_visibility_mode'] ) ) : '';
+			$visibility_mode = isset( $_POST['wpf_visibility_mode'] ) && is_scalar( $_POST['wpf_visibility_mode'] )
+				// phpcs:ignore WordPress.Security.NonceVerification.Missing
+				? sanitize_text_field( wp_unslash( (string) $_POST['wpf_visibility_mode'] ) )
+				: '';
 
 			$needs_self_guard = ( ! empty( $valid_ids ) || $enabling_stealth || $enabling_lock || $enabling_hide_menu || 'non_whitelisted' === $visibility_mode );
 
@@ -1455,6 +1473,10 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 				return (string) self::get_option( 'wpf_visibility_mode', 'all' );
 			}
 
+			if ( ! is_scalar( $mode ) ) {
+				return 'all';
+			}
+
 			$mode = sanitize_text_field( (string) $mode );
 			return in_array( $mode, array( 'all', 'non_whitelisted', 'specific_roles' ), true ) ? $mode : 'all';
 		}
@@ -1478,6 +1500,9 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 			$selected      = array();
 
 			foreach ( $roles as $role ) {
+				if ( ! is_scalar( $role ) ) {
+					continue;
+				}
 				$role = sanitize_text_field( (string) $role );
 				if ( in_array( $role, $allowed_roles, true ) ) {
 					$selected[] = $role;
@@ -1563,12 +1588,14 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 					continue;
 				}
 
-				$name = isset( $group['name'] ) ? sanitize_text_field( (string) $group['name'] ) : '';
+				$name = isset( $group['name'] ) && is_scalar( $group['name'] )
+					? sanitize_text_field( (string) $group['name'] )
+					: '';
 				if ( '' === $name ) {
 					continue;
 				}
 
-				$raw_slug = isset( $group['slug'] ) && '' !== trim( (string) $group['slug'] )
+				$raw_slug = isset( $group['slug'] ) && is_scalar( $group['slug'] ) && '' !== trim( (string) $group['slug'] )
 					? (string) $group['slug']
 					: $name;
 				$slug     = sanitize_title( $raw_slug );
@@ -1584,6 +1611,9 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 				$group_plugins = array();
 				if ( isset( $group['plugins'] ) && is_array( $group['plugins'] ) ) {
 					foreach ( $group['plugins'] as $plugin_file ) {
+						if ( ! is_scalar( $plugin_file ) ) {
+							continue;
+						}
 						$plugin_file = sanitize_text_field( (string) $plugin_file );
 						if ( in_array( $plugin_file, $installed_plugins, true ) ) {
 							$group_plugins[] = $plugin_file;
