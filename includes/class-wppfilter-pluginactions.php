@@ -621,7 +621,8 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 
 			foreach ( $menu as $index => $item ) {
 				if ( isset( $item[2] ) && 'plugins.php' === $item[2] && isset( $item[0] ) ) {
-					$base_label = wp_strip_all_tags( preg_replace( '/<span\b[^>]*>.*?<\/span>/is', '', (string) $item[0] ) );
+					$stripped   = preg_replace( '/<span\b[^>]*>.*?<\/span>/is', '', (string) $item[0] );
+					$base_label = wp_strip_all_tags( is_string( $stripped ) ? $stripped : (string) $item[0] );
 					if ( $remaining_updates > 0 ) {
 						$badge = sprintf(
 							' <span class="update-plugins count-%1$d"><span class="plugin-count">%2$s</span></span>',

@@ -797,13 +797,14 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 		 */
 		private static function render_plugin_checkboxes( $plugins, $plugins_to_hide, $active_plugins ) {
 			foreach ( $plugins as $plugin_file => $plugin_data ) {
-				$is_active = in_array( $plugin_file, $active_plugins, true );
-				$is_hidden = in_array( $plugin_file, $plugins_to_hide, true );
-				$version   = isset( $plugin_data['Version'] ) ? $plugin_data['Version'] : '';
+				$is_active   = in_array( $plugin_file, $active_plugins, true );
+				$is_hidden   = in_array( $plugin_file, $plugins_to_hide, true );
+				$plugin_name = isset( $plugin_data['Name'] ) && '' !== (string) $plugin_data['Name'] ? (string) $plugin_data['Name'] : (string) $plugin_file;
+				$version     = isset( $plugin_data['Version'] ) ? (string) $plugin_data['Version'] : '';
 				?>
 				<label
 					class="wpf-plugin-item"
-					data-plugin-name="<?php echo esc_attr( strtolower( $plugin_data['Name'] ) ); ?>"
+					data-plugin-name="<?php echo esc_attr( strtolower( $plugin_name ) ); ?>"
 					data-status="<?php echo $is_active ? 'active' : 'inactive'; ?>"
 				>
 					<input
@@ -813,7 +814,7 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 						<?php checked( $is_hidden ); ?>
 					>
 					<span class="wpf-plugin-meta">
-						<span class="wpf-plugin-name"><?php echo esc_html( $plugin_data['Name'] ); ?></span>
+						<span class="wpf-plugin-name"><?php echo esc_html( $plugin_name ); ?></span>
 						<?php if ( '' !== $version ) : ?>
 							<span class="wpf-plugin-version">v<?php echo esc_html( $version ); ?></span>
 						<?php endif; ?>
@@ -834,12 +835,13 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 		 */
 		private static function render_plugin_note_inputs( $plugins, $plugin_notes ) {
 			foreach ( $plugins as $plugin_file => $plugin_data ) {
-				$note_val = isset( $plugin_notes[ $plugin_file ] ) ? $plugin_notes[ $plugin_file ] : '';
-				$input_id = 'wpf-note-' . md5( $plugin_file );
+				$plugin_name = isset( $plugin_data['Name'] ) && '' !== (string) $plugin_data['Name'] ? (string) $plugin_data['Name'] : (string) $plugin_file;
+				$note_val    = isset( $plugin_notes[ $plugin_file ] ) ? (string) $plugin_notes[ $plugin_file ] : '';
+				$input_id    = 'wpf-note-' . md5( (string) $plugin_file );
 				?>
-				<div class="wpf-note-row" data-note-plugin="<?php echo esc_attr( strtolower( $plugin_data['Name'] ) ); ?>">
+				<div class="wpf-note-row" data-note-plugin="<?php echo esc_attr( strtolower( $plugin_name ) ); ?>">
 					<label for="<?php echo esc_attr( $input_id ); ?>" class="wpf-note-label">
-						<span class="wpf-plugin-name"><?php echo esc_html( $plugin_data['Name'] ); ?></span>
+						<span class="wpf-plugin-name"><?php echo esc_html( $plugin_name ); ?></span>
 						<?php if ( ! empty( $plugin_data['Version'] ) ) : ?>
 							<span class="wpf-plugin-version">v<?php echo esc_html( $plugin_data['Version'] ); ?></span>
 						<?php endif; ?>
