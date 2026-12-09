@@ -131,6 +131,11 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 
 				<?php
 				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				if ( isset( $_GET['wpf_all_hidden'] ) && '1' === sanitize_key( wp_unslash( $_GET['wpf_all_hidden'] ) ) ) {
+					echo '<div class="notice notice-info is-dismissible"><p>' . esc_html__( 'All installed plugins are now hidden. You can manage or unhide them here.', 'wp-plugin-filter' ) . '</p></div>';
+				}
+
+				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 				if ( isset( $_GET['wpf_log_cleared'] ) && '1' === sanitize_key( wp_unslash( $_GET['wpf_log_cleared'] ) ) ) {
 					echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Plugin activity log cleared.', 'wp-plugin-filter' ) . '</p></div>';
 				}

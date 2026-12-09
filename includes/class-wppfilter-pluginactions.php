@@ -346,6 +346,21 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 				}
 			}
 
+			$valid_hidden = array_intersect(
+				(array) WPPFilter_AdminSettings::get_option( 'wpf_plugins_to_hide', array() ),
+				$installed
+			);
+
+			if ( ! empty( $installed ) && count( $valid_hidden ) >= count( $installed ) ) {
+				$settings_redirect = add_query_arg(
+					'wpf_all_hidden',
+					1,
+					WPPFilter_AdminSettings::get_settings_page_url()
+				) . '#tab-plugins';
+				wp_safe_redirect( $settings_redirect );
+				exit;
+			}
+
 			$redirect = add_query_arg(
 				'bulk_hide_plugins',
 				1,
@@ -686,6 +701,15 @@ if ( ! class_exists( 'WPPFilter_PluginActions' ) ) {
 
 				foreach ( $newly_hidden as $plugin_file ) {
 					WPPFilter_ActivityLog::record( 'hidden', $plugin_file, '', WPPFilter_AdminSettings::is_network_mode() );
+				}
+
+				$valid_hidden = array_intersect( $hidden_plugins, $installed );
+				if ( ! empty( $installed ) && count( $valid_hidden ) >= count( $installed ) ) {
+					return add_query_arg(
+						'wpf_all_hidden',
+						1,
+						WPPFilter_AdminSettings::get_settings_page_url()
+					) . '#tab-plugins';
 				}
 
 				return add_query_arg(
