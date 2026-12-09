@@ -21,10 +21,64 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 define( 'WPPFILTER_VERSION', '1.4.0' );
+define( 'WPPFILTER_MIN_PHP', '7.4' );
+define( 'WPPFILTER_MIN_WP', '6.3' );
 define( 'WPPFILTER_PLUGIN_FILE', __FILE__ );
 define( 'WPPFILTER_PLUGIN_BASENAME', plugin_basename( __FILE__ ) );
 define( 'WPPFILTER_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WPPFILTER_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
+
+/**
+ * Verify minimum PHP and WordPress runtime versions before booting the plugin.
+ *
+ * @return bool True when the environment meets minimum requirements.
+ */
+function wppfilter_meets_requirements() {
+	$php_ok = version_compare( PHP_VERSION, WPPFILTER_MIN_PHP, '>=' );
+	$wp_ok  = version_compare( get_bloginfo( 'version' ), WPPFILTER_MIN_WP, '>=' );
+
+	if ( $php_ok && $wp_ok ) {
+		return true;
+	}
+
+	$render_notice = static function () use ( $php_ok, $wp_ok ) {
+		if ( ! current_user_can( 'activate_plugins' ) ) {
+			return;
+		}
+
+		$messages = array();
+		if ( ! $php_ok ) {
+			$messages[] = sprintf(
+				/* translators: 1: required PHP version, 2: current PHP version. */
+				__( 'WP Plugin Filter requires PHP %1$s or higher (your server is running PHP %2$s).', 'wp-plugin-filter' ),
+				WPPFILTER_MIN_PHP,
+				PHP_VERSION
+			);
+		}
+		if ( ! $wp_ok ) {
+			$messages[] = sprintf(
+				/* translators: 1: required WordPress version, 2: current WordPress version. */
+				__( 'WP Plugin Filter requires WordPress %1$s or higher (this site is running WordPress %2$s).', 'wp-plugin-filter' ),
+				WPPFILTER_MIN_WP,
+				get_bloginfo( 'version' )
+			);
+		}
+
+		printf(
+			'<div class="notice notice-error"><p>%s</p></div>',
+			esc_html( implode( ' ', $messages ) )
+		);
+	};
+
+	add_action( 'admin_notices', $render_notice );
+	add_action( 'network_admin_notices', $render_notice );
+
+	return false;
+}
+
+if ( ! wppfilter_meets_requirements() ) {
+	return;
+}
 
 // Include necessary files.
 require_once WPPFILTER_PLUGIN_DIR . 'includes/class-wppfilter-activitylog.php';
