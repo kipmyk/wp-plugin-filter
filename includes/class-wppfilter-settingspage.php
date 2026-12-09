@@ -115,9 +115,9 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 							<span><?php echo esc_html__( 'Tabs:', 'wp-plugin-filter' ); ?></span>
 							<strong class="wpf-mono" id="wpf-kpi-groups"><?php echo esc_html( (string) $groups_count ); ?></strong>
 						</span>
-						<span class="wpf-meta-pill <?php echo ! empty( $hardening_tags ) ? 'is-hardened' : ''; ?>">
-							<span class="wpf-dot <?php echo ! empty( $hardening_tags ) ? 'is-green' : 'is-slate'; ?>" aria-hidden="true"></span>
-							<strong><?php echo esc_html( $hardening_label ); ?></strong>
+						<span class="wpf-meta-pill <?php echo ! empty( $hardening_tags ) ? 'is-hardened' : ''; ?>" id="wpf-pill-hardening-meta">
+							<span class="wpf-dot <?php echo ! empty( $hardening_tags ) ? 'is-green' : 'is-slate'; ?>" id="wpf-pill-hardening-dot" aria-hidden="true"></span>
+							<strong id="wpf-pill-hardening-label"><?php echo esc_html( $hardening_label ); ?></strong>
 						</span>
 						<a class="wpf-btn wpf-btn-secondary wpf-touch-btn" href="<?php echo esc_url( WPPFilter_AdminSettings::get_plugins_page_url() ); ?>">
 							<?php echo esc_html__( 'Plugins List', 'wp-plugin-filter' ); ?>
@@ -855,13 +855,18 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 				'unhidden'    => __( 'Unhidden', 'wp-plugin-filter' ),
 			);
 
-			$date_format = get_option( 'date_format', 'Y-m-d' ) . ' ' . get_option( 'time_format', 'H:i' );
+			$date_fmt    = trim( (string) get_option( 'date_format', '' ) );
+			$time_fmt    = trim( (string) get_option( 'time_format', '' ) );
+			$date_format = ( '' !== $date_fmt ? $date_fmt : 'Y-m-d' ) . ' ' . ( '' !== $time_fmt ? $time_fmt : 'H:i' );
 
 			foreach ( $entries as $entry ) {
-				$action      = isset( $entry['action'] ) ? sanitize_key( $entry['action'] ) : '';
-				$label       = isset( $action_labels[ $action ] ) ? $action_labels[ $action ] : ucfirst( $action );
-				$timestamp   = isset( $entry['timestamp'] ) ? absint( $entry['timestamp'] ) : 0;
-				$formatted   = $timestamp > 0 ? wp_date( $date_format, $timestamp ) : '—';
+				$action    = isset( $entry['action'] ) ? sanitize_key( $entry['action'] ) : '';
+				$label     = isset( $action_labels[ $action ] ) ? $action_labels[ $action ] : ucfirst( $action );
+				$timestamp = isset( $entry['timestamp'] ) ? absint( $entry['timestamp'] ) : 0;
+				$formatted = $timestamp > 0 ? wp_date( $date_format, $timestamp ) : '—';
+				if ( empty( $formatted ) && $timestamp > 0 ) {
+					$formatted = gmdate( 'Y-m-d H:i', $timestamp );
+				}
 				$plugin_name = isset( $entry['plugin_name'] ) && '' !== $entry['plugin_name'] ? $entry['plugin_name'] : $entry['plugin'];
 				$plugin_slug = isset( $entry['plugin'] ) ? $entry['plugin'] : '';
 				$user_login  = isset( $entry['user_login'] ) ? $entry['user_login'] : __( 'System', 'wp-plugin-filter' );

@@ -46,6 +46,7 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 			add_action( 'network_admin_menu', array( $this, 'add_network_settings_page' ) );
 			add_action( 'admin_init', array( $this, 'register_settings' ) );
 			add_action( 'network_admin_edit_wpf_save_network_settings', array( $this, 'handle_network_settings_save' ) );
+			add_action( 'wp_ajax_wpf_save_settings', array( $this, 'ajax_save_settings' ) );
 			add_filter( 'option_page_capability_wpf_custom_plugin_filter_group', array( $this, 'filter_option_page_capability' ) );
 
 			new WPPFilter_ActivityLog();
@@ -723,6 +724,147 @@ if ( ! class_exists( 'WPPFilter_AdminSettings' ) ) {
 			$redirect_url = add_query_arg( 'wpf_updated', '1', self::get_settings_page_url() );
 			wp_safe_redirect( $redirect_url );
 			exit;
+		}
+
+		/**
+		 * Handle AJAX saving of settings without page reload.
+		 */
+		public function ajax_save_settings() {
+			check_ajax_referer( 'wpf_ajax_save_settings', 'wpf_ajax_nonce' );
+
+			$is_network = ! empty( $_POST['wpf_is_network'] ) && is_multisite();
+
+			if ( $is_network ) {
+				if ( ! current_user_can( 'manage_network_options' ) ) {
+					wp_send_json_error( array( 'message' => __( 'You do not have sufficient permissions to manage network settings.', 'wp-plugin-filter' ) ), 403 );
+				}
+			} elseif ( ! self::current_user_has_access() ) {
+				wp_send_json_error( array( 'message' => __( 'You do not have sufficient permissions to save settings.', 'wp-plugin-filter' ) ), 403 );
+			}
+
+			$can_manage_security = $is_network ? current_user_can( 'manage_network_options' ) : self::can_manage_security_settings();
+
+			$get_opt = function ( $name, $default_val = false ) use ( $is_network ) {
+				return $is_network ? get_site_option( $name, $default_val ) : get_option( $name, $default_val );
+			};
+			$set_opt = function ( $name, $val ) use ( $is_network ) {
+				return $is_network ? update_site_option( $name, $val ) : update_option( $name, $val );
+			};
+
+			// Hidden plugins + activity log diff.
+			$prev_hidden = (array) $get_opt( 'wpf_plugins_to_hide', array() );
+			$raw_plugins = isset( $_POST['wpf_plugins_to_hide'] ) && is_array( $_POST['wpf_plugins_to_hide'] )
+				? array_map( 'sanitize_text_field', wp_unslash( $_POST['wpf_plugins_to_hide'] ) )
+				: array();
+			$new_hidden  = self::sanitize_plugins( $raw_plugins );
+			$set_opt( 'wpf_plugins_to_hide', $new_hidden );
+
+			foreach ( array_diff( $new_hidden, $prev_hidden ) as $plugin_file ) {
+				WPPFilter_ActivityLog::record( 'hidden', $plugin_file, '', $is_network );
+			}
+			foreach ( array_diff( $prev_hidden, $new_hidden ) as $plugin_file ) {
+				WPPFilter_ActivityLog::record( 'unhidden', $plugin_file, '', $is_network );
+			}
+
+			// Unused status links.
+			$raw_status = isset( $_POST['wpf_hide_unused_plugin_status'] ) && is_array( $_POST['wpf_hide_unused_plugin_status'] )
+				? array_map( 'sanitize_text_field', wp_unslash( $_POST['wpf_hide_unused_plugin_status'] ) )
+				: array();
+			$set_opt( 'wpf_hide_unused_plugin_status', self::sanitize_status( $raw_status ) );
+
+			// Hidden tab position.
+			$raw_tab_pos = isset( $_POST['wpf_hidden_tab_position'] )
+				? sanitize_text_field( wp_unslash( $_POST['wpf_hidden_tab_position'] ) )
+				: 'after_active';
+			$set_opt( 'wpf_hidden_tab_position', self::sanitize_tab_position( $raw_tab_pos ) );
+
+			// Custom plugin groups.
+			$raw_groups = isset( $_POST['wpf_plugin_groups'] ) && is_array( $_POST['wpf_plugin_groups'] )
+				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+				? wp_unslash( $_POST['wpf_plugin_groups'] )
+				: array();
+			$new_groups = self::sanitize_plugin_groups( $raw_groups );
+			$set_opt( 'wpf_plugin_groups', $new_groups );
+
+			$anti_lockout_notice = '';
+			$menu_changed        = false;
+			$new_whitelisted     = self::get_whitelisted_users();
+
+			if ( $can_manage_security ) {
+				$prev_menu_pos = (string) $get_opt( 'wpf_menu_position', 'top_level' );
+				$raw_menu_pos  = isset( $_POST['wpf_menu_position'] )
+					? sanitize_text_field( wp_unslash( $_POST['wpf_menu_position'] ) )
+					: $prev_menu_pos;
+				$new_menu_pos  = self::sanitize_menu_position( $raw_menu_pos );
+				$set_opt( 'wpf_menu_position', $new_menu_pos );
+				$menu_changed = ( $prev_menu_pos !== $new_menu_pos );
+
+				$new_stealth = ! empty( $_POST['wpf_stealth_mode'] );
+				$new_lock    = ! empty( $_POST['wpf_lock_protected_plugins'] );
+				$new_updates = ! empty( $_POST['wpf_hide_update_badges'] );
+
+				$set_opt( 'wpf_stealth_mode', $new_stealth );
+				$set_opt( 'wpf_lock_protected_plugins', $new_lock );
+				$set_opt( 'wpf_hide_update_badges', $new_updates );
+
+				if ( ! $is_network ) {
+					$raw_vis_mode = isset( $_POST['wpf_visibility_mode'] )
+						? sanitize_text_field( wp_unslash( $_POST['wpf_visibility_mode'] ) )
+						: 'all';
+					$set_opt( 'wpf_visibility_mode', self::sanitize_visibility_mode( $raw_vis_mode ) );
+
+					$raw_hidden_roles = isset( $_POST['wpf_hidden_for_roles'] ) && is_array( $_POST['wpf_hidden_for_roles'] )
+						? array_map( 'sanitize_text_field', wp_unslash( $_POST['wpf_hidden_for_roles'] ) )
+						: array();
+					$set_opt( 'wpf_hidden_for_roles', self::sanitize_hidden_for_roles( $raw_hidden_roles ) );
+
+					$raw_allowed_roles = isset( $_POST['wpf_allowed_roles'] ) && is_array( $_POST['wpf_allowed_roles'] )
+						? array_map( 'sanitize_text_field', wp_unslash( $_POST['wpf_allowed_roles'] ) )
+						: array();
+					$set_opt( 'wpf_allowed_roles', self::sanitize_roles( $raw_allowed_roles ) );
+
+					$raw_whitelisted = isset( $_POST['wpf_whitelisted_users'] ) && is_array( $_POST['wpf_whitelisted_users'] )
+						? array_map( 'absint', wp_unslash( $_POST['wpf_whitelisted_users'] ) )
+						: array();
+
+					$current_uid     = get_current_user_id();
+					$had_self_before = in_array( $current_uid, $raw_whitelisted, true );
+					$new_whitelisted = self::sanitize_whitelisted_users( $raw_whitelisted );
+					$set_opt( 'wpf_whitelisted_users', $new_whitelisted );
+
+					if ( ! $had_self_before && in_array( $current_uid, $new_whitelisted, true ) ) {
+						$anti_lockout_notice = __( 'Your account was automatically whitelisted to prevent lockout.', 'wp-plugin-filter' );
+					}
+				}
+			}
+
+			$stealth_now   = (bool) $get_opt( 'wpf_stealth_mode', false );
+			$lock_now      = (bool) $get_opt( 'wpf_lock_protected_plugins', false );
+			$updates_now   = (bool) $get_opt( 'wpf_hide_update_badges', false );
+			$hardening_arr = array();
+			if ( $stealth_now ) {
+				$hardening_arr[] = __( 'Stealth', 'wp-plugin-filter' );
+			}
+			if ( $lock_now ) {
+				$hardening_arr[] = __( 'Locked', 'wp-plugin-filter' );
+			}
+			if ( $updates_now ) {
+				$hardening_arr[] = __( 'Quiet Updates', 'wp-plugin-filter' );
+			}
+
+			$response = array(
+				'message'           => __( 'Settings saved', 'wp-plugin-filter' ),
+				'notice'            => $anti_lockout_notice,
+				'hidden_count'      => count( $new_hidden ),
+				'groups_count'      => count( $new_groups ),
+				'hardening_label'   => ! empty( $hardening_arr ) ? implode( ' · ', $hardening_arr ) : __( 'Standard', 'wp-plugin-filter' ),
+				'is_hardened'       => ! empty( $hardening_arr ),
+				'whitelisted_users' => $new_whitelisted,
+				'menu_changed'      => $menu_changed,
+				'redirect_url'      => $menu_changed ? self::get_settings_page_url() : '',
+			);
+
+			wp_send_json_success( $response );
 		}
 
 		/**

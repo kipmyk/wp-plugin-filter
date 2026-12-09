@@ -70,6 +70,13 @@ function wppfilter_enqueue_scripts( $hook_suffix ) {
 			'wppfilter-script',
 			'wppfilterL10n',
 			array(
+				'ajaxUrl'                => admin_url( 'admin-ajax.php' ),
+				'ajaxNonce'              => wp_create_nonce( 'wpf_ajax_save_settings' ),
+				'isNetwork'              => is_multisite() && is_network_admin(),
+				'saving'                 => __( 'Saving...', 'wp-plugin-filter' ),
+				'saveLabel'              => __( 'Save Settings', 'wp-plugin-filter' ),
+				'saved'                  => __( 'Settings saved', 'wp-plugin-filter' ),
+				'saveError'              => __( 'Could not save settings. Please try again.', 'wp-plugin-filter' ),
 				'confirmResetTitle'      => __( 'Unhide All Plugins?', 'wp-plugin-filter' ),
 				'confirmResetMessage'    => __( 'This will unhide all plugins on the Plugins list and save your settings immediately.', 'wp-plugin-filter' ),
 				'confirmResetAction'     => __( 'Unhide All', 'wp-plugin-filter' ),

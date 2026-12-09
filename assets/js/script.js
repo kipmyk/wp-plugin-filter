@@ -14,6 +14,11 @@ class WPPluginFilterAdmin {
 		this.activeViewSubtitle = document.getElementById('wpf-active-view-subtitle');
 		this.submitBar = document.getElementById('wpf-submit-bar');
 		this.settingsForm = document.getElementById('wpf-settings-form');
+		this.saveButtons = Array.from(document.querySelectorAll('button[type="submit"][form="wpf-settings-form"], #wpf-submit-bar button[type="submit"]'));
+		this.hardeningPill = document.getElementById('wpf-pill-hardening-meta');
+		this.hardeningDot = document.getElementById('wpf-pill-hardening-dot');
+		this.hardeningLabel = document.getElementById('wpf-pill-hardening-label');
+		this.isSaving = false;
 
 		// Plugin list & filters
 		this.searchInput = document.getElementById('wpf-plugin-search');
@@ -72,6 +77,7 @@ class WPPluginFilterAdmin {
 
 	init() {
 		this.bindTabs();
+		this.bindAjaxSave();
 		this.bindPluginFiltering();
 		this.bindPresets();
 		this.bindFolderToggles();
@@ -150,6 +156,106 @@ class WPPluginFilterAdmin {
 
 		if (updateHash && window.history && typeof window.history.replaceState === 'function') {
 			window.history.replaceState(null, '', `#tab-${activeKey}`);
+		}
+	}
+
+	bindAjaxSave() {
+		if (!this.settingsForm || !this.l10n.ajaxUrl || !this.l10n.ajaxNonce) {
+			return;
+		}
+
+		this.settingsForm.addEventListener('submit', (event) => {
+			event.preventDefault();
+			this.saveSettingsAjax();
+		});
+	}
+
+	async saveSettingsAjax() {
+		if (this.isSaving || !this.settingsForm) {
+			return;
+		}
+
+		this.isSaving = true;
+		const startTime = performance.now();
+
+		this.saveButtons.forEach((btn) => {
+			btn.disabled = true;
+			const labelSpan = btn.querySelector('span');
+			if (labelSpan) {
+				labelSpan.textContent = this.l10n.saving || 'Saving...';
+			}
+		});
+
+		const formData = new FormData(this.settingsForm);
+		formData.set('action', 'wpf_save_settings');
+		formData.set('wpf_ajax_nonce', this.l10n.ajaxNonce);
+		if (this.l10n.isNetwork) {
+			formData.set('wpf_is_network', '1');
+		}
+
+		const controller = new AbortController();
+		const timeoutId = window.setTimeout(() => controller.abort(), 15000);
+
+		try {
+			const response = await window.fetch(this.l10n.ajaxUrl, {
+				method: 'POST',
+				body: formData,
+				credentials: 'same-origin',
+				signal: controller.signal,
+			});
+
+			const result = await response.json();
+			const elapsedMs = Math.max(1, Math.round(performance.now() - startTime));
+
+			if (!response.ok || !result || !result.success) {
+				const errMsg = (result && result.data && result.data.message)
+					? result.data.message
+					: (this.l10n.saveError || 'Could not save settings.');
+				this.showToast(errMsg, 'warning');
+				return;
+			}
+
+			const data = result.data || {};
+			this.updateHiddenCount();
+			this.updateGroupsCount();
+
+			if (this.hardeningPill && this.hardeningLabel && typeof data.hardening_label === 'string') {
+				this.hardeningLabel.textContent = data.hardening_label;
+				this.hardeningPill.classList.toggle('is-hardened', Boolean(data.is_hardened));
+				if (this.hardeningDot) {
+					this.hardeningDot.classList.toggle('is-green', Boolean(data.is_hardened));
+					this.hardeningDot.classList.toggle('is-slate', !data.is_hardened);
+				}
+			}
+
+			if (Array.isArray(data.whitelisted_users)) {
+				const allowedIds = data.whitelisted_users.map(String);
+				document.querySelectorAll('input[name="wpf_whitelisted_users[]"]').forEach((cb) => {
+					cb.checked = allowedIds.includes(cb.value);
+				});
+			}
+
+			const baseMsg = `${data.message || this.l10n.saved || 'Settings saved'} (${elapsedMs}ms)`;
+			const fullMsg = data.notice ? `${baseMsg} — ${data.notice}` : baseMsg;
+			this.showToast(fullMsg, 'success');
+
+			if (data.menu_changed && data.redirect_url) {
+				window.setTimeout(() => {
+					window.location.href = data.redirect_url + window.location.hash;
+				}, 600);
+			}
+		} catch (error) {
+			this.showToast(this.l10n.saveError || 'Could not save settings. Please try again.', 'warning');
+		} finally {
+			window.clearTimeout(timeoutId);
+			this.isSaving = false;
+			this.saveButtons.forEach((btn) => {
+				btn.disabled = false;
+				const labelSpan = btn.querySelector('span');
+				if (labelSpan) {
+					labelSpan.textContent = this.l10n.saveLabel || 'Save Settings';
+				}
+			});
 		}
 	}
 
@@ -387,9 +493,7 @@ class WPPluginFilterAdmin {
 						});
 						this.updateHiddenCount();
 						this.updateSelectAllState();
-						if (this.settingsForm) {
-							this.settingsForm.submit();
-						}
+						this.saveSettingsAjax();
 					},
 				});
 			});
