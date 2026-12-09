@@ -99,17 +99,19 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 						</p>
 					</div>
 					<div class="wpf-topbar-meta">
-						<span class="wpf-meta-pill">
-							<span class="wpf-dot is-green" aria-hidden="true"></span>
-							<span><?php echo esc_html__( 'Installed:', 'wp-plugin-filter' ); ?></span>
-							<strong class="wpf-mono"><?php echo esc_html( (string) $total_plugins ); ?></strong>
-						</span>
-						<span class="wpf-meta-pill">
+						<?php if ( $total_plugins > 0 ) : ?>
+							<span class="wpf-meta-pill">
+								<span class="wpf-dot is-green" aria-hidden="true"></span>
+								<span><?php echo esc_html__( 'Installed:', 'wp-plugin-filter' ); ?></span>
+								<strong class="wpf-mono"><?php echo esc_html( (string) $total_plugins ); ?></strong>
+							</span>
+						<?php endif; ?>
+						<span class="wpf-meta-pill" id="wpf-pill-hidden-meta" <?php echo ( 0 === $hidden_count ) ? 'hidden' : ''; ?>>
 							<span class="wpf-dot is-slate" aria-hidden="true"></span>
 							<span><?php echo esc_html__( 'Hidden:', 'wp-plugin-filter' ); ?></span>
 							<strong class="wpf-mono" id="wpf-kpi-hidden"><?php echo esc_html( (string) $hidden_count ); ?></strong>
 						</span>
-						<span class="wpf-meta-pill">
+						<span class="wpf-meta-pill" id="wpf-pill-groups-meta" <?php echo ( 0 === $groups_count ) ? 'hidden' : ''; ?>>
 							<span><?php echo esc_html__( 'Tabs:', 'wp-plugin-filter' ); ?></span>
 							<strong class="wpf-mono" id="wpf-kpi-groups"><?php echo esc_html( (string) $groups_count ); ?></strong>
 						</span>
@@ -224,13 +226,15 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 								>
 									<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
 									<span><?php echo esc_html__( 'Activity Log', 'wp-plugin-filter' ); ?></span>
-									<span class="wpf-tab-count"><?php echo esc_html( (string) count( $activity_entries ) ); ?></span>
+									<?php if ( ! empty( $activity_entries ) ) : ?>
+										<span class="wpf-tab-count"><?php echo esc_html( (string) count( $activity_entries ) ); ?></span>
+									<?php endif; ?>
 								</button>
 							<?php endif; ?>
 						</div>
 						<div class="wpf-sidebar-footer">
 							<span class="wpf-version-badge">v<?php echo esc_html( WPPFILTER_VERSION ); ?></span>
-							<span class="wpf-muted">
+							<span class="wpf-muted" id="wpf-visible-footer" <?php echo ( 0 === $visible_count ) ? 'hidden' : ''; ?>>
 								<span id="wpf-kpi-visible"><?php echo esc_html( (string) $visible_count ); ?></span>
 								<?php echo esc_html__( 'visible', 'wp-plugin-filter' ); ?>
 							</span>
@@ -273,17 +277,21 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 										<?php echo esc_html__( 'All', 'wp-plugin-filter' ); ?>
 										<span class="wpf-pill-count" data-count-for="all"><?php echo esc_html( (string) count( $plugins ) ); ?></span>
 									</button>
-									<button type="button" class="wpf-pill" data-filter="active">
-										<?php echo esc_html__( 'Active', 'wp-plugin-filter' ); ?>
-										<span class="wpf-pill-count" data-count-for="active"><?php echo esc_html( (string) $active_count ); ?></span>
-									</button>
-									<button type="button" class="wpf-pill" data-filter="inactive">
-										<?php echo esc_html__( 'Inactive', 'wp-plugin-filter' ); ?>
-										<span class="wpf-pill-count" data-count-for="inactive"><?php echo esc_html( (string) $inactive_count ); ?></span>
-									</button>
-									<button type="button" class="wpf-pill" data-filter="hidden">
+									<?php if ( $active_count > 0 ) : ?>
+										<button type="button" class="wpf-pill" data-filter="active">
+											<?php echo esc_html__( 'Active', 'wp-plugin-filter' ); ?>
+											<span class="wpf-pill-count" data-count-for="active"><?php echo esc_html( (string) $active_count ); ?></span>
+										</button>
+									<?php endif; ?>
+									<?php if ( $inactive_count > 0 ) : ?>
+										<button type="button" class="wpf-pill" data-filter="inactive">
+											<?php echo esc_html__( 'Inactive', 'wp-plugin-filter' ); ?>
+											<span class="wpf-pill-count" data-count-for="inactive"><?php echo esc_html( (string) $inactive_count ); ?></span>
+										</button>
+									<?php endif; ?>
+									<button type="button" class="wpf-pill" id="wpf-filter-pill-hidden" data-filter="hidden" <?php echo ( 0 === $hidden_count ) ? 'hidden' : ''; ?>>
 										<?php echo esc_html__( 'Hidden', 'wp-plugin-filter' ); ?>
-										<span class="wpf-pill-count" data-count-for="hidden"><?php echo esc_html( (string) count( $plugins_to_hide ) ); ?></span>
+										<span class="wpf-pill-count" data-count-for="hidden"><?php echo esc_html( (string) $hidden_count ); ?></span>
 									</button>
 								</div>
 							</div>
@@ -527,15 +535,17 @@ if ( ! class_exists( 'WPPFilter_SettingsPage' ) ) {
 									<h2 class="wpf-card-title"><?php echo esc_html__( 'Plugin Activity & Revision Log', 'wp-plugin-filter' ); ?></h2>
 									<p class="wpf-card-desc"><?php echo esc_html__( 'Audit trail of the latest 100 plugin installs, updates, activations, deactivations, deletions, and hide/unhide actions.', 'wp-plugin-filter' ); ?></p>
 								</div>
-								<form id="wpf-clear-log-form" method="post" action="<?php echo esc_url( $clear_log_action ); ?>">
-									<?php if ( ! $is_network ) : ?>
-										<input type="hidden" name="action" value="wpf_clear_activity_log">
-									<?php endif; ?>
-									<?php wp_nonce_field( 'wpf_clear_activity_log', 'wpf_log_nonce' ); ?>
-									<button type="button" id="wpf-clear-log-btn" class="wpf-btn wpf-btn-secondary wpf-touch-btn" <?php disabled( empty( $activity_entries ) ); ?>>
-										<?php echo esc_html__( 'Clear Log', 'wp-plugin-filter' ); ?>
-									</button>
-								</form>
+								<?php if ( ! empty( $activity_entries ) ) : ?>
+									<form id="wpf-clear-log-form" method="post" action="<?php echo esc_url( $clear_log_action ); ?>">
+										<?php if ( ! $is_network ) : ?>
+											<input type="hidden" name="action" value="wpf_clear_activity_log">
+										<?php endif; ?>
+										<?php wp_nonce_field( 'wpf_clear_activity_log', 'wpf_log_nonce' ); ?>
+										<button type="button" id="wpf-clear-log-btn" class="wpf-btn wpf-btn-secondary wpf-touch-btn">
+											<?php echo esc_html__( 'Clear Log', 'wp-plugin-filter' ); ?>
+										</button>
+									</form>
+								<?php endif; ?>
 							</div>
 
 							<?php if ( empty( $activity_entries ) ) : ?>

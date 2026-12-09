@@ -140,16 +140,22 @@
 	transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
+.wpf-settings-wrap .wpf-meta-pill[hidden],
+.wpf-settings-wrap .wpf-pill[hidden],
+.wpf-settings-wrap .wpf-muted[hidden] {
+	display: none;
+}
+
 .wpf-settings-wrap .wpf-btn-primary {
-	background: var(--wpf-accent-primary);
-	border: 1px solid var(--wpf-accent-primary);
-	color: #ffffff;
+	background: var(--wpf-bg-active-nav);
+	border: 1px solid var(--wpf-accent-blue-border);
+	color: #1d4ed8;
 }
 
 .wpf-settings-wrap .wpf-btn-primary:hover {
-	background: #1e293b;
-	border-color: #1e293b;
-	color: #ffffff;
+	background: #dbeafe;
+	border-color: #93c5fd;
+	color: #1e40af;
 }
 
 .wpf-settings-wrap .wpf-btn-secondary {
@@ -456,9 +462,10 @@
 
 .wpf-settings-wrap .wpf-pill.is-active,
 .wpf-settings-wrap .wpf-log-pill.is-active {
-	background: var(--wpf-accent-primary);
-	border-color: var(--wpf-accent-primary);
-	color: #ffffff;
+	background: var(--wpf-bg-active-nav);
+	border-color: var(--wpf-accent-blue-border);
+	color: #1d4ed8;
+	font-weight: 600;
 }
 
 .wpf-settings-wrap .wpf-pill-count {
@@ -473,7 +480,8 @@
 }
 
 .wpf-settings-wrap .wpf-pill.is-active .wpf-pill-count {
-	background: rgba(255, 255, 255, 0.2);
+	background: #dbeafe;
+	color: #1d4ed8;
 }
 
 /* Presets Bar */

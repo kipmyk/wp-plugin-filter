@@ -25,6 +25,10 @@ class WPPluginFilterAdmin {
 		this.kpiHiddenEl = document.getElementById('wpf-kpi-hidden');
 		this.kpiVisibleEl = document.getElementById('wpf-kpi-visible');
 		this.kpiGroupsEl = document.getElementById('wpf-kpi-groups');
+		this.pillHiddenMeta = document.getElementById('wpf-pill-hidden-meta');
+		this.pillGroupsMeta = document.getElementById('wpf-pill-groups-meta');
+		this.visibleFooterEl = document.getElementById('wpf-visible-footer');
+		this.filterPillHidden = document.getElementById('wpf-filter-pill-hidden');
 		this.activeFilter = 'all';
 
 		// Presets
@@ -291,14 +295,30 @@ class WPPluginFilterAdmin {
 	updateHiddenCount() {
 		const count = this.pluginCheckboxes.filter((cb) => cb.checked).length;
 		const total = this.pluginCheckboxes.length;
+		const visibleCount = Math.max(0, total - count);
+
 		if (this.hiddenCountEl) {
 			this.hiddenCountEl.textContent = String(count);
 		}
 		if (this.kpiHiddenEl) {
 			this.kpiHiddenEl.textContent = String(count);
 		}
+		if (this.pillHiddenMeta) {
+			this.pillHiddenMeta.hidden = count === 0;
+		}
+		if (this.filterPillHidden) {
+			this.filterPillHidden.hidden = count === 0;
+			if (count === 0 && this.activeFilter === 'hidden') {
+				this.activeFilter = 'all';
+				this.filterPills.forEach((btn) => btn.classList.toggle('is-active', btn.dataset.filter === 'all'));
+				this.applyFilters();
+			}
+		}
 		if (this.kpiVisibleEl) {
-			this.kpiVisibleEl.textContent = String(Math.max(0, total - count));
+			this.kpiVisibleEl.textContent = String(visibleCount);
+		}
+		if (this.visibleFooterEl) {
+			this.visibleFooterEl.hidden = visibleCount === 0;
 		}
 		if (this.resetHiddenBtn) {
 			this.resetHiddenBtn.disabled = count === 0;
@@ -306,11 +326,16 @@ class WPPluginFilterAdmin {
 	}
 
 	updateGroupsCount() {
-		if (!this.kpiGroupsEl || !this.groupsContainer) {
+		if (!this.groupsContainer) {
 			return;
 		}
 		const count = this.groupsContainer.querySelectorAll('.wpf-group-item').length;
-		this.kpiGroupsEl.textContent = String(count);
+		if (this.kpiGroupsEl) {
+			this.kpiGroupsEl.textContent = String(count);
+		}
+		if (this.pillGroupsMeta) {
+			this.pillGroupsMeta.hidden = count === 0;
+		}
 	}
 
 	updateSelectAllState() {
