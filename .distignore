@@ -8,7 +8,12 @@
 /composer.json
 /composer.lock
 /phpcs.xml
+/phpcs.xml.dist
+/tests
+/node_modules
+/CHANGELOG.md
 /README.md
+/SECURITY.md
 /Screenshot1.png
 /Screenshot2.png
 .DS_Store
