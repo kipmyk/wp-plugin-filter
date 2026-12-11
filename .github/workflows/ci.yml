@@ -154,3 +154,5 @@ jobs:
           slug: 'wp-plugin-filter'
           wp-version: ${{ matrix.wp }}
           build-dir: 'dist/wp-plugin-filter'
+          # Slug "wp-plugin-filter" and name "WP Plugin Filter" are already approved on WordPress.org.
+          exclude-checks: 'trademarks'
