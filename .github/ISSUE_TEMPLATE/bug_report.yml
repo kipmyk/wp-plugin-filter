@@ -1,0 +1,73 @@
+name: Bug Report
+description: Report a reproducible bug, PHP warning/error, or UI issue in WP Plugin Filter
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a bug. Looking for general WordPress help or setup guidance? Please ask in the [WordPress.org Support Forum](https://wordpress.org/support/plugin/wp-plugin-filter/). Do not post security vulnerabilities here; email `kipmyk@gmail.com` per `SECURITY.md`.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area
+      options:
+        - Hide / Unhide Plugins (Blacklist & Whitelist)
+        - Custom Plugin Tabs / Groups
+        - Plugin Notes
+        - Access & Role Control / Whitelisted Admins
+        - Stealth Mode & Plugin Locking
+        - Hide Plugins Menu & Update Badges
+        - Activity & Revision Log
+        - Import / Export Settings (JSON)
+        - Multisite Network Admin
+        - WP-CLI Commands
+        - Admin UI / Mobile Layout
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What Happened?
+      description: Clear description of the bug and what you expected to happen instead.
+      placeholder: When enabling Stealth Mode on PHP 8.4...
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      value: |
+        1. Go to Plugin Filter -> ...
+        2. Enable / configure ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: input
+    id: plugin_version
+    attributes:
+      label: WP Plugin Filter Version
+      placeholder: e.g. 1.4.0 / 1.5.0
+    validations:
+      required: true
+  - type: input
+    id: wp_version
+    attributes:
+      label: WordPress Version
+      placeholder: e.g. 6.7 / 7.2
+    validations:
+      required: true
+  - type: input
+    id: php_version
+    attributes:
+      label: PHP Version
+      placeholder: e.g. 8.3 / 8.5
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs or Browser Console Output
+      render: text
+      placeholder: Paste PHP debug.log lines or console errors (redact passwords/tokens first).

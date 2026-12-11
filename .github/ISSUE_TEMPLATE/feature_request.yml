@@ -1,0 +1,35 @@
+name: Feature Request
+description: Propose a new feature, security control, or workflow improvement for WP Plugin Filter
+title: "[Feature]: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Suggest new features or improvements on GitHub. For general WordPress setup questions or troubleshooting help, please visit the [WordPress.org Support Forum](https://wordpress.org/support/plugin/wp-plugin-filter/).
+  - type: textarea
+    id: summary
+    attributes:
+      label: Feature Summary
+      description: Concisely describe the capability you would like added.
+      placeholder: Add configurable ...
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Use Case / Problem Solved
+      description: Explain what challenge this solves for WordPress site admins or agencies.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: How should the setting, workflow, or CLI behavior work?
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Any existing workarounds, hooks, or trade-offs you considered.
