@@ -72,10 +72,16 @@ $wppfilter_assert( isset( $wppfilter_views['hidden'] ) && false !== strpos( $wpp
 $pagenow = $wppfilter_prev_pagenow;
 
 // 3. Verify settings page renders without fatals on active WP version.
+if ( ! function_exists( 'settings_errors' ) ) {
+	require_once ABSPATH . 'wp-admin/includes/template.php';
+}
+if ( ! function_exists( 'get_editable_roles' ) ) {
+	require_once ABSPATH . 'wp-admin/includes/user.php';
+}
 ob_start();
 WPPFilter_SettingsPage::render_settings_page();
 $wppfilter_html = (string) ob_get_clean();
-$wppfilter_assert( false !== strpos( $wppfilter_html, 'wpf-shell' ) && false !== strpos( $wppfilter_html, 'tab-plugins' ), 'Settings page renders cleanly on active WP version' );
+$wppfilter_assert( false !== strpos( $wppfilter_html, 'wpf-app-shell' ) && false !== strpos( $wppfilter_html, 'tab-plugins' ), 'Settings page renders cleanly on active WP version' );
 
 // 4. Clean up test options.
 delete_option( 'wpf_plugins_to_hide' );
