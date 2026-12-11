@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: WordPress.org Support Forum (Help & Setup)
+    url: https://wordpress.org/support/plugin/wp-plugin-filter/
+    about: Ask general WordPress questions, get setup help, or troubleshoot site configuration in the support forum.
+  - name: Official Documentation
+    url: https://mike.co.ke/wordpress-category/wp-plugin-filter/
+    about: Read step-by-step setup guides, agency handoff playbooks, and emergency recovery instructions.
