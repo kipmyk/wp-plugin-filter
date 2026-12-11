@@ -7,7 +7,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you for reporting a bug. Looking for general WordPress help or setup guidance? Please ask in the [WordPress.org Support Forum](https://wordpress.org/support/plugin/wp-plugin-filter/). Do not post security vulnerabilities here; report them privately via the [contact form on mike.co.ke](https://mike.co.ke/contact/) per `SECURITY.md`.
+        Thank you for reporting a bug. Looking for general WordPress help or setup guidance? Please ask in the [WordPress.org Support Forum](https://wordpress.org/support/plugin/wp-plugin-filter/). Do not post security vulnerabilities here; report them privately via the [contact form on mike.co.ke](https://mike.co.ke/contact/?subject=plugin-security&plugin=wp-plugin-filter) per `SECURITY.md`.
   - type: dropdown
     id: area
     attributes:
